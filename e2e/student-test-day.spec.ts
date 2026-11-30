@@ -25,7 +25,7 @@ test('a student signs in, takes the test and hands it in', async ({ page }) => {
   // Question 1: a choice saves the moment it is made.
   await expect(page.getByText('Question 1 of 4')).toBeVisible()
   await page.getByRole('radio', { name: 'Des étalements différents' }).click()
-  await expect(page.getByText('Saved')).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
   // Question 3: a written answer saves when the field is left.
   await page.getByRole('button', { name: /Question 3, not answered/ }).click()
@@ -50,7 +50,7 @@ test('answers survive a phone that reloads mid-test', async ({ page }) => {
   await page.getByRole('link', { name: 'Start the entrance test' }).click()
 
   await page.getByRole('radio', { name: 'Des étalements différents' }).click()
-  await expect(page.getByText('Saved')).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
   // The browser is killed and reopened — a dead battery, a switched app.
   await page.reload()
