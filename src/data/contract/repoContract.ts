@@ -236,5 +236,22 @@ export function describeRepoContract(name: string, setup: () => Promise<Contract
         'TEST_NOT_AVAILABLE',
       )
     })
+
+    it('adds a question after one in the middle was removed', async () => {
+      await h.actAs(SEED.master)
+      const draft = await h.repo.teacher.createDraft(SEED.ddm)
+      const add = (prompt: string) =>
+        h.repo.teacher.addQuestion(draft.id, { kind: 'short', prompt, options: null, skill: null })
+      await add('First')
+      const middle = await add('Second')
+      await add('Third')
+      await h.repo.teacher.removeQuestion(middle.id)
+      await add('Fourth')
+
+      const questions = (await h.repo.teacher.test(SEED.ddm))!.questions
+      const written = ['First', 'Second', 'Third', 'Fourth']
+      expect(questions.filter((q) => written.includes(q.prompt)).map((q) => q.prompt)).toEqual(['First', 'Third', 'Fourth'])
+      expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length)
+    })
   })
 }

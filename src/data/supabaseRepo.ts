@@ -102,7 +102,6 @@ function fail(error: SupabaseFailure | null, fallback: PulseError): never {
   if (says('PULSE_NOT_YOURS') || says('PULSE_WRONG_QUESTION') || says('PULSE_ANSWER_RETARGET')) {
     throw new PulseError('NOT_AUTHORISED')
   }
-  if (error?.code === '23505') throw new PulseError('ATTEMPT_EXISTS')
   if (error?.code === '42501') throw new PulseError('NOT_AUTHORISED')
   if (error?.code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
     throw new PulseError('BAD_CREDENTIALS')
@@ -425,6 +424,7 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
           .insert({ test_id: test.id, student_profile_id: profile.id })
           .select('id, test_id, student_profile_id, started_at, submitted_at')
           .single()
+        if (error?.code === '23505') throw new PulseError('ATTEMPT_EXISTS')
         if (error) fail(error, new PulseError('TEST_NOT_AVAILABLE'))
         return toAttempt(data as AttemptRow)
       },
@@ -555,16 +555,21 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
       async addQuestion(testId, question) {
         await requireMaster()
         const checked = checkedQuestion(question)
-        const { count } = await client
+        // The highest position, not the count: a removed question leaves a gap.
+        const { data: last, error: lastError } = await client
           .from('test_questions')
-          .select('id', { count: 'exact', head: true })
+          .select('position')
           .eq('test_id', testId)
+          .order('position', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (lastError) fail(lastError, new PulseError('TEST_FROZEN'))
 
         const { data, error } = await client
           .from('test_questions')
           .insert({
             test_id: testId,
-            position: (count ?? 0) + 1,
+            position: ((last as { position: number } | null)?.position ?? 0) + 1,
             kind: checked.kind,
             prompt: checked.prompt,
             options: checked.options,

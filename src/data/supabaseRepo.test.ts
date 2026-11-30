@@ -319,3 +319,54 @@ describe('saving and handing in, on the test day', () => {
     expect(calls).toEqual(['rpc:hand_in_attempt', 'from:attempts'])
   })
 })
+
+/**
+ * A stand-in that answers each table with fixed rows (a list, or one row),
+ * records inserts, and cuts every read of one table.
+ */
+function clientWithTables(rows: Record<string, unknown>, options: { cut?: string; insertError?: unknown } = {}) {
+  const inserts: Record<string, unknown> = {}
+  const from = (name: string) => {
+    const value = rows[name] ?? null
+    const answer = options.cut === name ? databaseCut('TypeError: Failed to fetch') : { data: value, error: null }
+    const one = options.cut === name ? answer : { data: Array.isArray(value) ? (value[0] ?? null) : value, error: null }
+    const query: Record<string, unknown> = {}
+    for (const step of ['select', 'eq', 'neq', 'in', 'not', 'order', 'limit', 'range', 'update', 'delete']) {
+      query[step] = () => query
+    }
+    query.insert = (row: object) => {
+      inserts[name] = row
+      const result = options.insertError ? { data: null, error: options.insertError } : { data: { id: 'new', ...row }, error: null }
+      return { select: () => ({ single: async () => result }) }
+    }
+    query.maybeSingle = async () => one
+    query.single = async () => one
+    query.then = (resolve: (r: unknown) => unknown) => Promise.resolve(answer).then(resolve)
+    return query
+  }
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } }, error: null }) },
+    from,
+    rpc: async () => ({ data: null, error: null }),
+  } as unknown as SupabaseClient
+  return { client, inserts }
+}
+
+const MASTER = { id: 'staff-1', display_name: 'Master (fictional)', email: 'master@pulse.example' }
+
+describe('writing the questions of a draft', () => {
+  const question = { kind: 'short' as const, prompt: 'After a removal', options: null, skill: null }
+
+  it('numbers a new question after the highest one, gaps included', async () => {
+    // Positions 1 and 3 are left: question 2 was removed.
+    const { client, inserts } = clientWithTables({ staff_accounts: MASTER, test_questions: [{ position: 3 }] })
+    await createSupabaseRepo(client).teacher.addQuestion('test-1', question)
+    expect(inserts.test_questions).toMatchObject({ position: 4 })
+  })
+
+  it('never calls a clash between questions "already started"', async () => {
+    const clash = { message: 'duplicate key value violates unique constraint', code: '23505', details: '', hint: '' }
+    const { client } = clientWithTables({ staff_accounts: MASTER, test_questions: [{ position: 3 }] }, { insertError: clash })
+    expect(await codeOf(() => createSupabaseRepo(client).teacher.addQuestion('test-1', question))).not.toBe('ATTEMPT_EXISTS')
+  })
+})
