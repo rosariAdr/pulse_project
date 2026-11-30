@@ -222,7 +222,7 @@ describe('the test day, when the connection drops', () => {
 
   it('says the connection failed when the cut comes while checking who is signed in', async () => {
     const repo = createSupabaseRepo(clientThatAnswers({ getUser: authCut }))
-    expect(await codeOf(() => repo.student.handIn('attempt-1'))).toBe('OFFLINE')
+    expect(await codeOf(() => repo.student.modules())).toBe('OFFLINE')
   })
 
   it.each(cutMessages)('tells a failed save from a refusal on a cut (%s)', async (message) => {
@@ -245,7 +245,7 @@ describe('the test day, when the connection drops', () => {
     const signedOut = { data: { user: null }, error: new AuthSessionMissingError() }
     const repo = createSupabaseRepo(clientThatAnswers({ getUser: signedOut }))
     expect(await repo.auth.current()).toBeNull()
-    expect(await codeOf(() => repo.student.handIn('attempt-1'))).toBe('NOT_AUTHORISED')
+    expect(await codeOf(() => repo.student.modules())).toBe('NOT_AUTHORISED')
   })
 })
 
@@ -292,5 +292,30 @@ describe('the owner of the mailbox sets the password (D1)', () => {
   it('says the connection failed when the other sessions could not be signed out', async () => {
     const { repo } = clientForPassword(null, new AuthRetryableFetchError('Failed to fetch', 0))
     expect(await codeOf(() => repo.auth.updatePassword('a-good-password'))).toBe('OFFLINE')
+  })
+})
+
+describe('saving and handing in, on the test day', () => {
+  function recordingClient() {
+    const calls: string[] = []
+    const query = { select: () => query, eq: () => query, single: async () => ({ data: null, error: null }) }
+    const client = {
+      auth: { getUser: async () => (calls.push('getUser'), { data: { user: { id: 'user-1' } }, error: null }) },
+      from: (name: string) => (calls.push(`from:${name}`), query),
+      rpc: async (fn: string) => (calls.push(`rpc:${fn}`), { data: '2026-11-19T09:20:00Z', error: null }),
+    } as unknown as SupabaseClient
+    return { repo: createSupabaseRepo(client), calls }
+  }
+
+  it('saves an answer in one call — the database function checks who is calling', async () => {
+    const { repo, calls } = recordingClient()
+    await repo.student.saveAnswer('attempt-1', 'question-1', 'An answer')
+    expect(calls).toEqual(['rpc:save_answer'])
+  })
+
+  it('hands in without asking who is signed in first', async () => {
+    const { repo, calls } = recordingClient()
+    await repo.student.handIn('attempt-1')
+    expect(calls).toEqual(['rpc:hand_in_attempt', 'from:attempts'])
   })
 })

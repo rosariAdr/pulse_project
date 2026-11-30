@@ -230,6 +230,23 @@ describe('saving on a classroom wifi', () => {
     expect(await storedAnswers()).toContain('Des étalements différents')
   })
 
+  it('sends one save at a time per question, and skips a choice already replaced', async () => {
+    const user = renderJourney(`/modules/${STAT}/test`)
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    const saves = holdSaves()
+
+    await user.click(screen.getByRole('radio', { name: 'Une erreur de calcul' }))
+    await user.click(screen.getByRole('radio', { name: 'Des médianes différentes' }))
+    await user.click(screen.getByRole('radio', { name: 'Des étalements différents' }))
+    // The first is on the wire; the others wait behind it instead of racing it.
+    expect(saves.spy).toHaveBeenCalledTimes(1)
+
+    await saves.release()
+    await waitFor(() => expect(screen.getByText('Saved', { exact: true })).toBeInTheDocument())
+    expect(saves.spy).toHaveBeenCalledTimes(2) // the middle choice was never sent
+    expect(await storedAnswers()).toEqual(['Des étalements différents'])
+  })
+
   it('keeps a failed save on screen after another question saves', async () => {
     const user = renderJourney(`/modules/${STAT}/test`)
     await screen.findByRole('heading', { name: 'Statistiques commerciales' })

@@ -29,6 +29,8 @@ const failedIds = (saves: Record<string, Save>) => Object.keys(saves).filter((id
  *   the wire; if one fails meanwhile, nothing is handed in until the student
  *   has seen what would be lost; meanwhile the answers are frozen, since an
  *   edit would reach an attempt that is closing;
+ * - saves of one question go one at a time, in order, so an older answer
+ *   can never land after a newer one;
  * - questions can be revisited in any order, because this is a starting point,
  *   not an exam;
  * - handing in asks once, and cannot be undone.
@@ -56,6 +58,8 @@ export function TestRun() {
   const inFlight = useRef(new Set<Promise<void>>())
   /** The last save sent for each question: only its outcome counts. */
   const latest = useRef(new Map<string, number>())
+  /** The last save of each question: the next one waits for it. */
+  const chains = useRef(new Map<string, Promise<void>>())
 
   // Open the test: load it, and start the attempt if this is the first visit.
   useEffect(() => {
@@ -107,14 +111,18 @@ export function TestRun() {
       latest.current.set(questionId, seq)
       mark(questionId, { state: 'saving' })
 
-      const save = (async () => {
+      const previous = chains.current.get(questionId) ?? Promise.resolve()
+      const save = previous.then(async () => {
+        // A newer value for this question is queued behind: let it be the one sent.
+        if (latest.current.get(questionId) !== seq) return
         try {
           await repo.student.saveAnswer(attempt.id, questionId, value)
           if (latest.current.get(questionId) === seq) mark(questionId, { state: 'saved' })
         } catch (e) {
           if (latest.current.get(questionId) === seq) mark(questionId, { state: 'failed', error: errorText(e) })
         }
-      })()
+      })
+      chains.current.set(questionId, save)
       inFlight.current.add(save)
       void save.finally(() => inFlight.current.delete(save))
       return save
