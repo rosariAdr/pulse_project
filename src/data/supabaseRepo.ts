@@ -73,7 +73,7 @@ function isCut(error: SupabaseFailure | null): boolean {
     const status = error.status ?? 0
     return status === 0 || status >= 502
   }
-  return /failed to fetch|fetch failed|networkerror|load failed|network request failed|aborterror/i.test(
+  return /failed to fetch|fetch failed|networkerror|load failed|network request failed|aborterror|timeouterror|timed out/i.test(
     error.message ?? '',
   )
 }

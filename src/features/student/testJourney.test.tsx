@@ -180,6 +180,36 @@ describe('taking the test', () => {
 // student wrote is either in the database or flagged on their screen — never
 // lost in silence (review PU-04, 18 Nov 2026).
 describe('saving on a classroom wifi', () => {
+  it('sends a failed answer again when the student hands in', async () => {
+    const user = renderJourney(`/modules/${STAT}/test`)
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    const saves = holdSaves()
+
+    await user.click(screen.getByRole('radio', { name: 'Des étalements différents' }))
+    await saves.cut() // the wifi drops; the choice stays on screen, unsaved
+    expect(await screen.findByRole('alert')).toHaveTextContent(/question 1 did not save/i)
+
+    await user.click(screen.getByRole('button', { name: /question 4, not answered/i }))
+    await user.click(screen.getByRole('button', { name: /^hand in$/i }))
+    await user.click((await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement)
+
+    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await storedAnswers()).toContain('Des étalements différents')
+  })
+
+  it('goes to the confirmation when the test turns out to be handed in already', async () => {
+    const user = renderJourney(`/modules/${STAT}/test`)
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    // The first hand-in arrived; only its reply was lost on the way back.
+    await repo.student.handIn((await repo.student.test(STAT))!.attempt!.id)
+
+    await user.click(screen.getByRole('button', { name: /question 4, not answered/i }))
+    await user.click(screen.getByRole('button', { name: /^hand in$/i }))
+    await user.click((await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement)
+
+    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+  })
+
   it('waits for the last save before handing in', async () => {
     const user = renderJourney(`/modules/${STAT}/test`)
     await screen.findByRole('heading', { name: 'Statistiques commerciales' })

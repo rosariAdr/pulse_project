@@ -117,6 +117,8 @@ const cutMessages = [
   'TypeError: NetworkError when attempting to fetch resource.',
   'TypeError: Load failed',
   'TypeError: fetch failed',
+  'TimeoutError: signal timed out', // Chrome, when AbortSignal.timeout fires
+  'TimeoutError: The operation timed out.', // Firefox, Safari
 ]
 const databaseCut = (message: string) => ({ data: null, error: { message, details: '', hint: '', code: '' } })
 
