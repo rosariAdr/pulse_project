@@ -404,3 +404,24 @@ describe('a read that fails is said, never shown as empty', () => {
     expect(await codeOf(() => createSupabaseRepo(client).teacher.rawResults('module-1'))).toBe('OFFLINE')
   })
 })
+
+describe('asking for a reset link', () => {
+  const clientWhoseResetReturns = (error: unknown) =>
+    ({ auth: { resetPasswordForEmail: async () => ({ data: {}, error }) } }) as unknown as SupabaseClient
+
+  it('says so when too many requests come from the network', async () => {
+    const limited = new AuthApiError('Email rate limit exceeded', 429, 'over_email_send_rate_limit')
+    const repo = createSupabaseRepo(clientWhoseResetReturns(limited))
+    expect(await codeOf(() => repo.auth.requestPasswordReset('student@school.example'))).toBe('RATE_LIMITED')
+  })
+
+  it('says the connection failed when the request never left', async () => {
+    const repo = createSupabaseRepo(clientWhoseResetReturns(new AuthRetryableFetchError('Failed to fetch', 0)))
+    expect(await codeOf(() => repo.auth.requestPasswordReset('student@school.example'))).toBe('OFFLINE')
+  })
+
+  it('still says nothing about whether the email exists', async () => {
+    const repo = createSupabaseRepo(clientWhoseResetReturns(null))
+    await expect(repo.auth.requestPasswordReset('stranger@nowhere.example')).resolves.toBeUndefined()
+  })
+})

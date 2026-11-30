@@ -327,10 +327,11 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
       },
 
       async requestPasswordReset(email) {
-        // Errors are swallowed on purpose: never reveal whether an email exists.
-        await client.auth.resetPasswordForEmail(email, {
+        // Supabase answers the same whether or not the email exists; a cut or a rate limit is said.
+        const { error } = await client.auth.resetPasswordForEmail(email, {
           redirectTo: `${globalThis.location?.origin ?? ''}/reset-password`,
         })
+        if (error) fail(error, new PulseError('UNKNOWN'))
       },
 
       async updatePassword(password) {
