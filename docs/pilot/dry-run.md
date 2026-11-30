@@ -15,7 +15,7 @@ in, take the test and hand it in.
 - [ ] Everyone does the first visit at the same time. Note: time to sign in for the slowest phone, emails that arrived late.
 - [ ] Everyone takes the test. Midway, put one phone in airplane mode for a minute, then back. After the hand-in, check that phone's answers in raw results, not on its screen: an answer can stay on the screen without having been saved.
 - [ ] One student opens the confirmation link on a device other than the one they signed up on, and one opens it twice: both end up able to sign in.
-- [ ] **The squat check** (finding 6). From a second browser, sign up `dryrun25` first with a throwaway password. Then the real `dryrun25` does the normal first visit, link and password. Afterwards the throwaway password is refused and only the second works. Note what Supabase sent each time.
+- [ ] **The squat check** (finding 6). From a second browser, sign up `dryrun25` first with a throwaway password. Then the real `dryrun25` does the normal first visit, link and password. Afterwards the throwaway password is refused and only the second works. Note what Supabase sent each time. Variant: after the real `dryrun25`'s first visit and before they open the link, the squatter signs up again (or re-sends the email) from the second browser; the student then opens the newest email, lands on the choose-password screen, and afterwards the throwaway password is refused.
 - [ ] Note which Supabase rate limits were reached, and when.
 - [ ] Everyone hands in within the same minute.
 - [ ] Raw results show 25 hand-ins; the CSV opens in a spreadsheet with accents intact.
