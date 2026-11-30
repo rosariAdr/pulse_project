@@ -44,4 +44,11 @@ GitHub secrets (Settings → Secrets and variables → Actions):
 
 `tests/hardening.test.sql` proves each one (18 assertions).
 
-**Still a dashboard setting, not SQL:** profile-match sign-up matches on an email the visitor types, so **email confirmation must be ON in both projects**. Without it, anyone who knows a classmate's school address can claim their seat. There is a board card for it.
+**Still a dashboard setting, not SQL:** sign-up matches a profile on an email the
+visitor types. In prod, **email confirmation is ON**, and the confirmation link
+lands on the choose-password screen, which sets the password and signs every
+other session out — so the owner of the mailbox always holds the password
+(decided 28 Nov 2026). The founders' accounts are created already confirmed in
+the dashboard, right after provisioning. pulse-dev keeps confirmation OFF for its
+fictional addresses: anyone can claim a dev profile, which is why dev holds no
+real data.

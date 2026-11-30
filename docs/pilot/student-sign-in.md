@@ -8,11 +8,13 @@
 
 **4.** Choose a password (8 characters or more) · Choisissez un mot de passe (8 caractères minimum)
 
-**5.** Open the confirmation email on your phone, tap the link · Ouvrez l'e-mail de confirmation sur votre téléphone et touchez le lien
+**5.** Open the email from Pulse, tap the link, type your password again · Ouvrez l'e-mail de Pulse, touchez le lien, saisissez à nouveau votre mot de passe
 
-**6.** Sign in → your module → **Start the entrance test** · Connectez-vous → votre module → **Start the entrance test**
+**6.** Stop there: your teacher tells you when to start the test · Arrêtez-vous là : votre enseignant·e vous dira quand commencer le test
 
 ---
+
+**"This link has expired or was already used"** → on the sign-in page, tap **"Forgot your password?"** · sur la page de connexion, touchez **"Forgot your password?"**.
 
 **"This email has no Pulse profile"** → check the spelling, then raise your hand · vérifiez l'orthographe, puis levez la main.
 

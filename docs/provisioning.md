@@ -107,9 +107,12 @@ refused as soon as a student has started a test in it (the attempts keep it).
 ## 4. Then, in the app
 
 Sign in as the master account, open the module, write the entrance test and
-publish it. Students create their account with the address you listed, choose a
-password, and the module is waiting for them.
+publish it. Students create their account with the address you listed, open the
+link in the email Pulse sends, and choose their password there.
 
-Before a real class, check that **email confirmation is ON** in Supabase Auth
-for that project — without it, anyone who knows a classmate's address could
-claim their seat.
+**Right after running the SQL on prod**, create each founder's account in
+Supabase → Authentication → Users → Add user → Create new user: the address
+given to `--staff`, a password, **Auto Confirm User** ticked. Until then,
+whoever signs up first with a founder's address holds the master account.
+
+Before a real class, check that **email confirmation is ON** for that project.
