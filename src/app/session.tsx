@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PulseRepo } from '../data/repo'
-import type { Viewer } from '../data/types'
+import { PulseError, type Viewer } from '../data/types'
+import { en, messageForError } from '../i18n/en'
 
 /**
  * Who is signed in, for the whole app. The repo is passed in rather than
@@ -11,6 +12,10 @@ type SessionValue = {
   viewer: Viewer | null
   /** True until the first read of the current session has finished. */
   loading: boolean
+  /** Why the first read failed (Pulse could not be reached, say), or null. */
+  error: string | null
+  /** Clears the error and reads the session again. */
+  retry: () => void
   signIn: (email: string, password: string) => Promise<Viewer>
   claimProfile: (email: string, password: string) => Promise<Viewer>
   signOut: () => Promise<void>
@@ -21,6 +26,14 @@ const SessionContext = createContext<SessionValue | null>(null)
 export function SessionProvider({ repo, children }: { repo: PulseRepo; children: ReactNode }) {
   const [viewer, setViewer] = useState<Viewer | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  const retry = useCallback(() => {
+    setError(null)
+    setLoading(true)
+    setAttempt((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -29,8 +42,9 @@ export function SessionProvider({ repo, children }: { repo: PulseRepo; children:
       .then((v) => {
         if (!cancelled) setViewer(v)
       })
-      .catch(() => {
-        if (!cancelled) setViewer(null)
+      // A failed read is not a signed-out visitor: say so, and keep the viewer.
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof PulseError ? messageForError(e.code) : en.common.error)
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -38,7 +52,7 @@ export function SessionProvider({ repo, children }: { repo: PulseRepo; children:
     return () => {
       cancelled = true
     }
-  }, [repo])
+  }, [repo, attempt])
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -64,8 +78,8 @@ export function SessionProvider({ repo, children }: { repo: PulseRepo; children:
   }, [repo])
 
   const value = useMemo<SessionValue>(
-    () => ({ repo, viewer, loading, signIn, claimProfile, signOut }),
-    [repo, viewer, loading, signIn, claimProfile, signOut],
+    () => ({ repo, viewer, loading, error, retry, signIn, claimProfile, signOut }),
+    [repo, viewer, loading, error, retry, signIn, claimProfile, signOut],
   )
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

@@ -126,17 +126,19 @@ function checkedQuestion(question: NewQuestion): NewQuestion {
 export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
   /** Builds the teacher's view of a test, including its questions and hand-ins. */
   async function teacherTest(test: TestRow, moduleTitle: string): Promise<TestForTeacher> {
-    const { data: questionRows } = await client
+    const { data: questionRows, error: questionError } = await client
       .from('test_questions')
       .select('id, position, kind, prompt, options, skill')
       .eq('test_id', test.id)
       .order('position')
+    if (questionError) fail(questionError, new PulseError('UNKNOWN'))
 
-    const { count } = await client
+    const { count, error: countError } = await client
       .from('attempts')
       .select('id', { count: 'exact', head: true })
       .eq('test_id', test.id)
       .not('submitted_at', 'is', null)
+    if (countError) fail(countError, new PulseError('UNKNOWN'))
 
     return {
       id: test.id,
@@ -271,11 +273,12 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
     const profile = await profileForModule(moduleId)
     if (!profile) return null
 
-    const { data: mod } = await client
+    const { data: mod, error: modError } = await client
       .from('modules')
       .select('id, code, title, language')
       .eq('id', moduleId)
       .maybeSingle()
+    if (modError) fail(modError, new PulseError('UNKNOWN'))
     if (!mod) return null
     const m = mod as Row
 
@@ -383,20 +386,23 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
         const test = await publishedTest(moduleId)
         if (!profile || !test) return null
 
-        const { data: mod } = await client.from('modules').select('title').eq('id', moduleId).maybeSingle()
-        const { data: questionRows } = await client
+        const { data: mod, error: modError } = await client.from('modules').select('title').eq('id', moduleId).maybeSingle()
+        if (modError) fail(modError, new PulseError('UNKNOWN'))
+        const { data: questionRows, error: questionError } = await client
           .from('test_questions')
           .select('id, position, kind, prompt, options, skill')
           .eq('test_id', test.id)
           .order('position')
+        if (questionError) fail(questionError, new PulseError('UNKNOWN'))
 
         const attempt = await attemptFor(test.id, profile.id)
         const answers: Record<string, string> = {}
         if (attempt) {
-          const { data: answerRows } = await client
+          const { data: answerRows, error: answerError } = await client
             .from('answers')
             .select('question_id, response')
             .eq('attempt_id', attempt.id)
+          if (answerError) fail(answerError, new PulseError('UNKNOWN'))
           for (const row of (answerRows ?? []) as Row[]) {
             answers[row.question_id as string] = row.response as string
           }
@@ -485,11 +491,12 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
 
           let handedIn = 0
           if (test) {
-            const { count } = await client
+            const { count, error: countError } = await client
               .from('attempts')
               .select('id', { count: 'exact', head: true })
               .eq('test_id', test.id)
               .not('submitted_at', 'is', null)
+            if (countError) fail(countError, new PulseError('UNKNOWN'))
             handedIn = count ?? 0
           }
 
@@ -511,7 +518,8 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
 
       async test(moduleId) {
         await requireMaster()
-        const { data: mod } = await client.from('modules').select('title').eq('id', moduleId).maybeSingle()
+        const { data: mod, error: modError } = await client.from('modules').select('title').eq('id', moduleId).maybeSingle()
+        if (modError) fail(modError, new PulseError('UNKNOWN'))
         if (!mod) throw new PulseError('NOT_AUTHORISED')
 
         const { data: rows, error } = await client
@@ -529,13 +537,15 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
 
       async createDraft(moduleId) {
         await requireMaster()
-        const { data: mod } = await client.from('modules').select('title').eq('id', moduleId).maybeSingle()
+        const { data: mod, error: modError } = await client.from('modules').select('title').eq('id', moduleId).maybeSingle()
+        if (modError) fail(modError, new PulseError('UNKNOWN'))
         if (!mod) throw new PulseError('NOT_AUTHORISED')
 
-        const { data: rows } = await client
+        const { data: rows, error: rowsError } = await client
           .from('tests')
           .select('id, module_id, version, status, time_limit_minutes')
           .eq('module_id', moduleId)
+        if (rowsError) fail(rowsError, new PulseError('UNKNOWN'))
         const existing = (rows ?? []) as TestRow[]
         if (existing.some((t) => t.status === 'draft')) throw new PulseError('TEST_ALREADY_DRAFTED')
 
@@ -607,23 +617,26 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
 
       async publish(testId) {
         await requireMaster()
-        const { count } = await client
+        const { count, error: countError } = await client
           .from('test_questions')
           .select('id', { count: 'exact', head: true })
           .eq('test_id', testId)
+        if (countError) fail(countError, new PulseError('UNKNOWN'))
         if ((count ?? 0) === 0) throw new PulseError('TEST_EMPTY')
 
-        const { data: draft } = await client.from('tests').select('module_id').eq('id', testId).maybeSingle()
+        const { data: draft, error: draftError } = await client.from('tests').select('module_id').eq('id', testId).maybeSingle()
+        if (draftError) fail(draftError, new PulseError('UNKNOWN'))
         const moduleId = (draft as Row | null)?.module_id as string | undefined
 
         // One published test per module (the database holds a partial unique
         // index on it): the previous version closes before this one opens.
         if (moduleId) {
-          await client
+          const { error: closeError } = await client
             .from('tests')
             .update({ status: 'closed' })
             .eq('module_id', moduleId)
             .eq('status', 'published')
+          if (closeError) fail(closeError, new PulseError('UNKNOWN'))
         }
 
         const { error } = await client.from('tests').update({ status: 'published' }).eq('id', testId)
@@ -633,7 +646,8 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
       async rawResults(moduleId, requested) {
         await requireMaster()
 
-        const { data: mod } = await client.from('modules').select('id, title').eq('id', moduleId).maybeSingle()
+        const { data: mod, error: modError } = await client.from('modules').select('id, title').eq('id', moduleId).maybeSingle()
+        if (modError) fail(modError, new PulseError('UNKNOWN'))
         if (!mod) throw new PulseError('NOT_AUTHORISED')
 
         // A draft has no answers: it never stands in for the version the class took.
@@ -651,20 +665,22 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
         if (requested && !chosen) throw new PulseError('TEST_NOT_AVAILABLE')
         const testId = chosen?.id
 
-        const { data: questionRows } = testId
+        const { data: questionRows, error: questionError } = testId
           ? await client
               .from('test_questions')
               .select('id, position, kind, prompt, options, skill')
               .eq('test_id', testId)
               .order('position')
-          : { data: [] }
+          : { data: [], error: null }
+        if (questionError) fail(questionError, new PulseError('UNKNOWN'))
         const questions = ((questionRows ?? []) as QuestionRow[]).map(toQuestion)
 
-        const { data: profileRows } = await client
+        const { data: profileRows, error: profileError } = await client
           .from('student_profiles')
           .select('id, full_name, classes!inner(name, class_modules!inner(module_id))')
           .eq('classes.class_modules.module_id', moduleId)
           .order('full_name')
+        if (profileError) fail(profileError, new PulseError('UNKNOWN'))
 
         const profiles = ((profileRows ?? []) as Row[]).map((r) => {
           const klass = r.classes as { name: string } | { name: string }[]
@@ -675,16 +691,14 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
           }
         })
 
-        const attempts = testId
-          ? (
-              (
-                await client
-                  .from('attempts')
-                  .select('id, test_id, student_profile_id, started_at, submitted_at')
-                  .eq('test_id', testId)
-              ).data ?? []
-            ).map((r) => toAttempt(r as AttemptRow))
-          : []
+        const { data: attemptRows, error: attemptError } = testId
+          ? await client
+              .from('attempts')
+              .select('id, test_id, student_profile_id, started_at, submitted_at')
+              .eq('test_id', testId)
+          : { data: [], error: null }
+        if (attemptError) fail(attemptError, new PulseError('UNKNOWN'))
+        const attempts = (attemptRows ?? []).map((r) => toAttempt(r as AttemptRow))
 
         const answerRows = attempts.length ? await everyAnswerOf(attempts.map((a) => a.id)) : []
         const responseOf = new Map(answerRows.map((r) => [`${r.attempt_id}|${r.question_id}`, r.response as string]))
