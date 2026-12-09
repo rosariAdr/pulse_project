@@ -425,3 +425,28 @@ describe('asking for a reset link', () => {
     await expect(repo.auth.requestPasswordReset('stranger@nowhere.example')).resolves.toBeUndefined()
   })
 })
+
+describe('a reset link that has expired, on the choose-password screen', () => {
+  it('says the link is invalid and signs nobody out', async () => {
+    const calls: string[] = []
+    const client = {
+      auth: {
+        updateUser: async () => ({ data: { user: null }, error: new AuthSessionMissingError() }),
+        signOut: async () => (calls.push('signOut'), { error: null }),
+      },
+    } as unknown as SupabaseClient
+    expect(await codeOf(() => createSupabaseRepo(client).auth.updatePassword('a-good-password'))).toBe('RESET_LINK_INVALID')
+    expect(calls).toEqual([])
+  })
+})
+
+describe('starting the test twice', () => {
+  it('says the attempt exists when the database refuses a second one', async () => {
+    const clash = { message: 'duplicate key value violates unique constraint', code: '23505', details: '', hint: '' }
+    const { client } = clientWithTables(
+      { student_profiles: [{ ...STUDENT_ROW, classes: { name: 'B1' } }], tests: { id: 'test-1', time_limit_minutes: 30 } },
+      { insertError: clash },
+    )
+    expect(await codeOf(() => createSupabaseRepo(client).student.startAttempt('module-1'))).toBe('ATTEMPT_EXISTS')
+  })
+})
