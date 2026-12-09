@@ -309,10 +309,15 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
 
       async claimProfile(email, password) {
         // The database trigger refuses any email without a pre-created profile.
-        const { data, error } = await client.auth.signUp({ email, password })
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${globalThis.location?.origin ?? ''}/reset-password` },
+        })
         if (error) fail(error, new PulseError('NO_PROFILE'))
-        // Email confirmation is on (both projects): the account exists, but the
-        // session only follows once the student opens the link. A state, not a failure.
+        // Email confirmation is on: the account exists, but the session only follows
+        // once the student opens the link, which lands on the choose-password screen.
+        // A state, not a failure.
         if (!data.session) throw new PulseError('CHECK_INBOX')
         const v = await viewer()
         if (!v) throw new PulseError('UNKNOWN')
@@ -327,12 +332,17 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
       },
 
       async updatePassword(password) {
-        // The reset link signs the person in with a recovery session; without
-        // one, Supabase answers "Auth session missing".
+        // The link (reset or confirmation) signs the person in; without a
+        // session, Supabase answers "Auth session missing".
         const { error } = await client.auth.updateUser({ password })
-        if (!error) return
-        if (/session/i.test(error.message)) throw new PulseError('RESET_LINK_INVALID')
-        fail(error, new PulseError('UNKNOWN'))
+        // Typed at the door, then again here: the password is already right.
+        if (error && (error as { code?: string }).code !== 'same_password') {
+          if (/session/i.test(error.message)) throw new PulseError('RESET_LINK_INVALID')
+          fail(error, new PulseError('UNKNOWN'))
+        }
+        // Password first, sign-out second: a retry is safe (same_password, then this runs again).
+        const { error: signOutError } = await client.auth.signOut({ scope: 'others' })
+        if (signOutError) fail(signOutError, new PulseError('UNKNOWN'))
       },
 
       async signOut() {

@@ -225,10 +225,11 @@ export function createFakeRepo(
   return {
     state,
 
-    /** Imitates the student opening the confirmation link. */
+    /** Imitates the student opening the confirmation link, which signs them in. */
     confirmEmail(email: string) {
       const account = state.accounts.find((a) => a.email === lower(email))
       if (account) delete account.unconfirmed
+      state.viewerEmail = lower(email)
       remember()
     },
 

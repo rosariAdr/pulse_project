@@ -104,7 +104,7 @@ describe('the door', () => {
     await user.click(screen.getByRole('button', { name: /create my password/i }))
 
     // A state, not a failure: said calmly, and the door is ready for the sign-in that follows.
-    expect(await screen.findByRole('status')).toHaveTextContent(/we sent a confirmation link/i)
+    expect(await screen.findByRole('status')).toHaveTextContent(/open the link we sent/i)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /^sign in$/i })).toBeInTheDocument()
     expect(screen.getByLabelText(/school email/i)).toHaveValue('a.benkirane@idrac.example')

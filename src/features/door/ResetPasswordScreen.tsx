@@ -7,8 +7,8 @@ import { Button, Card, Ground, TextField } from '../../ui/pulse-ui-kit/react'
 import { MIN_PASSWORD } from './password'
 
 /**
- * Where the reset link lands. The link signs the person in for one purpose —
- * choosing a new password — so this screen shows whatever the session is.
+ * Where both links land: the reset link and the sign-up confirmation link. Each signs the person in for one purpose —
+ * choosing the password — so this screen shows whatever the session is.
  * Mobile-first, like the rest of the door.
  */
 export function ResetPasswordScreen() {
@@ -57,10 +57,10 @@ export function ResetPasswordScreen() {
             </>
           ) : (
             <form onSubmit={onSubmit} noValidate>
-              <h2 className="font-serif text-h3">{en.door.setNewPassword}</h2>
+              <h2 className="font-serif text-h3">{en.door.choosePassword}</h2>
               <TextField
                 id="new-password"
-                label={en.door.newPassword}
+                label={en.door.yourPassword}
                 type="password"
                 autoComplete="new-password"
                 required
@@ -74,7 +74,7 @@ export function ResetPasswordScreen() {
                 </p>
               )}
               <Button type="submit" variant="primary" size="lg" block disabled={busy}>
-                {busy ? '…' : en.door.setNewPassword}
+                {busy ? '…' : en.door.savePassword}
               </Button>
             </form>
           )}
