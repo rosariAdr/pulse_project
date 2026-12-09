@@ -8,8 +8,6 @@ import { Button, Card, StatusPill } from '../../ui/pulse-ui-kit/react'
 /**
  * One module, and in V0 one thing inside it: its entrance test. The test lives
  * here and nowhere else — a test without its module means nothing.
- * Sessions and exercises arrive in V1; the card below says so rather than
- * pretending they are missing.
  */
 export function ModulePage() {
   const { moduleId = '' } = useParams()
@@ -34,7 +32,7 @@ export function ModulePage() {
     }
   }, [repo, moduleId])
 
-  if (loading) return <p className="text-ink-muted">Loading…</p>
+  if (loading) return <p className="text-ink-muted">{en.common.loading}</p>
 
   if (error) {
     return (
@@ -48,7 +46,7 @@ export function ModulePage() {
     return (
       <div>
         <p className="pl-error" role="alert">
-          This module is not one of yours.
+          {en.student.notYours}
         </p>
         <Link to="/modules" className="pl-btn pl-btn--ghost">
           {en.nav.myModules}
@@ -69,22 +67,17 @@ export function ModulePage() {
 
       <Card>
         <StatusPill tone={status === 'handed-in' ? 'sage' : 'gold'}>
-          {status === 'handed-in' ? en.status.handedIn : 'Entrance test'}
+          {status === 'handed-in' ? en.status.handedIn : en.test.title}
         </StatusPill>
-        <h2 className="font-serif text-h3">Entrance test</h2>
+        <h2 className="font-serif text-h3">{en.test.title}</h2>
 
         {status === 'none' && (
-          <p className="text-ink-muted">
-            Your teacher has not published the entrance test for this module yet.
-          </p>
+          <p className="text-ink-muted">{en.student.notPublished}</p>
         )}
 
         {status === 'not-started' && (
           <>
-            <p className="text-ink-muted">
-              {questionCount} questions, about {test?.timeLimitMinutes ?? 20} minutes, taken in class. It is
-              not marked: it shows your teacher where to start.
-            </p>
+            <p className="text-ink-muted">{en.student.intro(questionCount, test?.timeLimitMinutes ?? 20)}</p>
             <Link to={`/modules/${module.id}/test`} className="pl-btn pl-btn--primary pl-btn--lg pl-btn--block">
               {en.test.start}
             </Link>
@@ -93,9 +86,7 @@ export function ModulePage() {
 
         {status === 'in-progress' && (
           <>
-            <p className="text-ink-muted">
-              You have started. Your answers are saved as you write them.
-            </p>
+            <p className="text-ink-muted">{en.student.resumeNote}</p>
             <Link to={`/modules/${module.id}/test`} className="pl-btn pl-btn--primary pl-btn--lg pl-btn--block">
               {en.test.resume}
             </Link>
@@ -103,17 +94,8 @@ export function ModulePage() {
         )}
 
         {status === 'handed-in' && (
-          <p className="text-ink-muted">
-            Handed in. Your answers are with your teacher; nobody else can read them.
-          </p>
+          <p className="text-ink-muted">{en.student.handedInNote}</p>
         )}
-      </Card>
-
-      <Card well>
-        <h2 className="font-serif text-title">Sessions</h2>
-        <p className="text-ink-muted text-sm">
-          Session material and exercises open here later in the course.
-        </p>
       </Card>
 
       <Button variant="ghost" onClick={() => history.back()}>

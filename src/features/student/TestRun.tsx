@@ -202,7 +202,7 @@ export function TestRun() {
     }
   }
 
-  if (loading) return <p className="text-ink-muted">Loading…</p>
+  if (loading) return <p className="text-ink-muted">{en.common.loading}</p>
 
   if (!test || !attempt) {
     return (
@@ -244,10 +244,10 @@ export function TestRun() {
         <h1 className="font-serif text-h3">{test.moduleTitle}</h1>
         <Progress
           value={((index + 1) / test.questions.length) * 100}
-          label={`Question ${index + 1} of ${test.questions.length}`}
+          label={en.test.questionOf(index + 1, test.questions.length)}
         />
         <p className="text-ink-muted text-sm" aria-live="polite">
-          Question {index + 1} of {test.questions.length} · {answered} answered · <span>{saveStatus}</span>
+          {en.test.progress(index + 1, test.questions.length, answered)} · <span>{saveStatus}</span>
         </p>
         <p role="timer" className="text-ink-muted text-sm">
           {minutesLeft > 0 ? en.test.timeLeft(minutesLeft) : en.test.timeUp}
@@ -266,7 +266,7 @@ export function TestRun() {
       )}
 
       <Card>
-        <p className="text-ink-muted text-xs uppercase">{question.skill ?? 'Entrance test'}</p>
+        <p className="text-ink-muted text-xs uppercase">{question.skill ?? en.test.title}</p>
         <h2 className="font-serif text-title">{question.prompt}</h2>
 
         {question.kind === 'mcq' && question.options ? (
@@ -288,7 +288,7 @@ export function TestRun() {
         ) : (
           <TextAreaField
             id={`q-${question.id}`}
-            label="Your answer"
+            label={en.test.yourAnswer}
             rows={5}
             maxLength={MAX_ANSWER_LENGTH}
             value={answers[question.id] ?? ''}
@@ -312,11 +312,11 @@ export function TestRun() {
       </nav>
 
       {/* Any question, in any order: a student who skipped one must be able to go back. */}
-      <ol className="flex flex-wrap gap-2" aria-label="Questions">
+      <ol className="flex flex-wrap gap-2" aria-label={en.test.questionsLabel}>
         {test.questions.map((q, i) => (
           <li key={q.id}>
             <Button
-              aria-label={`Question ${i + 1}${(answers[q.id] ?? '').trim() ? ', answered' : ', not answered'}`}
+              aria-label={en.test.questionState(i + 1, (answers[q.id] ?? '').trim() !== '')}
               aria-current={i === index ? 'step' : undefined}
               variant={i === index ? 'primary' : (answers[q.id] ?? '').trim() ? 'secondary' : 'ghost'}
               onClick={() => setIndex(i)}
@@ -331,9 +331,7 @@ export function TestRun() {
         <Card well role="dialog" aria-label={en.test.handIn}>
           <p>{en.test.confirmHandIn}</p>
           {answered < test.questions.length && (
-            <p className="text-ink-muted text-sm">
-              {test.questions.length - answered} question(s) left blank. That is allowed.
-            </p>
+            <p className="text-ink-muted text-sm">{en.test.blankLeft(test.questions.length - answered)}</p>
           )}
           {failed.length > 0 && <p className="pl-error">{en.test.unsavedOnHandIn(failed.length)}</p>}
           {/* Mounted before it speaks, so screen readers announce the wait. */}
