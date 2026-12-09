@@ -152,6 +152,8 @@ export function TestRun() {
     setError(null)
     setHandingIn('waiting')
 
+    // A failed choice cannot be resent by tapping it again: send it now.
+    for (const id of failedIds(savesNow.current)) void persist(id, answers[id] ?? '')
     // Handing in closes the attempt: any save still on its way would be refused.
     while (pending.current.size > 0 || inFlight.current.size > 0) {
       for (const [questionId, queued] of pending.current) void persist(questionId, queued.value)
@@ -169,6 +171,11 @@ export function TestRun() {
       await repo.student.handIn(attempt.id)
       navigate(`/modules/${moduleId}/handed-in`, { replace: true })
     } catch (e) {
+      // A retried hand-in whose first reply was lost: it did arrive.
+      if (e instanceof PulseError && e.code === 'ATTEMPT_CLOSED') {
+        navigate(`/modules/${moduleId}/handed-in`, { replace: true })
+        return
+      }
       setHandingIn(null)
       setConfirming(false)
       setError(errorText(e))
