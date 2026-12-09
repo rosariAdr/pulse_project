@@ -9,11 +9,14 @@ export const REQUEST_TIMEOUT_MS = 15_000
 export const fetchWithTimeout: typeof fetch = (input, init) =>
   fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
 
-// Whoever requests an email chooses where its link lands, so every email link is sent to the screen where the owner of the mailbox sets the password (D1).
+// Whoever requests an email link chooses where it lands and what precedes the server's part, so every such link goes to the choose-password screen carrying only the server's part of the hash (the last one); auth-js lets a query token win over the hash, so no query survives (D1).
 export function landEmailLinksOnPasswordScreen(loc: Location | undefined = globalThis.location, hist: History | undefined = globalThis.history): void {
   if (!loc || !hist) return
-  if (/(^#|&)access_token=/.test(loc.hash) && loc.pathname !== '/reset-password')
-    hist.replaceState(null, '', `/reset-password${loc.search}${loc.hash}`)
+  const tail = loc.hash.slice(Math.max(0, loc.hash.lastIndexOf('#')))
+  const inHash = /(^#|&)access_token=/.test(tail)
+  if (!inHash && !new URLSearchParams(loc.search).has('access_token')) return
+  const to = `/reset-password${inHash ? tail : ''}`
+  if (`${loc.pathname}${loc.search}${loc.hash}` !== to) hist.replaceState(null, '', to)
 }
 
 landEmailLinksOnPasswordScreen()
