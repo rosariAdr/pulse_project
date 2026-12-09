@@ -25,6 +25,8 @@ address that is not in this list (`PULSE_NO_PROFILE`). A typo means a student
 standing in class unable to get in.
 
 **The filled-in file holds personal data. Keep it out of the repository.**
+`.gitignore` refuses every `*.csv` except the example, and every `provision*.sql`,
+as a safety net. Still keep the real file outside the repository folder.
 
 ## 2. Generate the SQL
 
