@@ -430,7 +430,6 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
       },
 
       async saveAnswer(attemptId, questionId, response) {
-        await requireStudent()
         // One call: the function checks ownership, the open attempt, the time
         // limit and that the question belongs to the test, and raises a named
         // error rather than quietly saving nothing.
@@ -443,7 +442,6 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
       },
 
       async handIn(attemptId) {
-        await requireStudent()
         // submitted_at comes from the server's clock, inside the function.
         const { data, error } = await client.rpc('hand_in_attempt', { p_attempt_id: attemptId })
         // "Already handed in" only when the database says so (PULSE_ATTEMPT_CLOSED):
