@@ -60,41 +60,41 @@ select is(
   (select count(*) from answers where attempt_id = '50000000-0000-4000-8000-000000000001'),
   1::bigint, 'autosave keeps one row per question');
 
-select throws_ok(
+select throws_like(
   $$ select save_answer('50000000-0000-4000-8000-000000000001',
                         '00000000-0000-4000-8000-000000000301',
                         repeat('x', 5001)) $$,
-  'P0001', null, 'an answer longer than 5000 characters is refused');
+  '%PULSE_ANSWER_TOO_LONG%', 'an answer longer than 5000 characters is refused');
 
-select throws_ok(
+select throws_like(
   $$ select save_answer('50000000-0000-4000-8000-000000000001',
                         '00000000-0000-4000-8000-000000000101',
                         'wrong test') $$,
-  'P0001', null, 'a question from another test is refused');
+  '%PULSE_WRONG_QUESTION%', 'a question from another test is refused');
 
 -- -------------------------------------------- 3. an answer cannot be retargeted
-select throws_ok(
+select throws_like(
   $$ update answers set exercise_id = '00000000-0000-4000-8000-000000000101', question_id = null, attempt_id = null
        where attempt_id = '50000000-0000-4000-8000-000000000001' $$,
-  'P0001', null, 'a test answer cannot be turned into an exercise answer');
+  '%PULSE_ANSWER_RETARGET%', 'a test answer cannot be turned into an exercise answer');
 
-select throws_ok(
+select throws_like(
   $$ update answers set question_id = '00000000-0000-4000-8000-000000000302'
        where attempt_id = '50000000-0000-4000-8000-000000000001' $$,
-  'P0001', null, 'an answer cannot be moved to another question');
+  '%PULSE_ANSWER_RETARGET%', 'an answer cannot be moved to another question');
 
 -- ------------------------------------------- 4. another student is still shut out
 select pg_temp.act_as('10000000-0000-4000-8000-0000000000a2');
 
-select throws_ok(
+select throws_like(
   $$ select save_answer('50000000-0000-4000-8000-000000000001',
                         '00000000-0000-4000-8000-000000000301',
                         'Yanis writing into Léa''s attempt') $$,
-  'P0001', null, 'save_answer refuses a classmate''s attempt — security definer is not a way in');
+  '%PULSE_NOT_YOURS%', 'save_answer refuses a classmate''s attempt — security definer is not a way in');
 
-select throws_ok(
+select throws_like(
   $$ select hand_in_attempt('50000000-0000-4000-8000-000000000001') $$,
-  'P0001', null, 'hand_in_attempt refuses a classmate''s attempt');
+  '%PULSE_NOT_YOURS%', 'hand_in_attempt refuses a classmate''s attempt');
 
 -- --------------------------------------------- 5. handing in is final, and said
 select pg_temp.act_as('10000000-0000-4000-8000-0000000000a1');
@@ -103,15 +103,15 @@ select isnt(
   (select hand_in_attempt('50000000-0000-4000-8000-000000000001')),
   null, 'the student hands the test in');
 
-select throws_ok(
+select throws_like(
   $$ select hand_in_attempt('50000000-0000-4000-8000-000000000001') $$,
-  'P0001', null, 'handing in twice is refused out loud, not silently ignored');
+  '%PULSE_ATTEMPT_CLOSED%', 'handing in twice is refused out loud, not silently ignored');
 
-select throws_ok(
+select throws_like(
   $$ select save_answer('50000000-0000-4000-8000-000000000001',
                         '00000000-0000-4000-8000-000000000302',
                         'after the bell') $$,
-  'P0001', null, 'saving after hand-in is refused out loud (no silent no-op)');
+  '%PULSE_ATTEMPT_CLOSED%', 'saving after hand-in is refused out loud (no silent no-op)');
 
 -- ------------------------------------- 6. the answers survive a careless delete
 select pg_temp.act_as('10000000-0000-4000-8000-000000000001');
@@ -120,9 +120,9 @@ select throws_ok(
   $$ delete from classes where id = '00000000-0000-4000-8000-0000000000c1' $$,
   '23503', null, 'deleting a class that holds answers is refused (no cascade to answers)');
 
-select throws_ok(
+select throws_like(
   $$ delete from tests where id = '00000000-0000-4000-8000-000000000201' $$,
-  'P0001', null, 'a published test cannot be deleted — version it instead');
+  '%PULSE_TEST_FROZEN%', 'a published test cannot be deleted — version it instead');
 
 -- --------------------------------------------- 7. anon stays out of new tables
 -- Back to the owner, the same way rls.test.sql does it: a later migration is
