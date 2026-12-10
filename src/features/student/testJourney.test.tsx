@@ -104,6 +104,13 @@ describe('taking the test', () => {
     expect(Object.values(test.answers)).toContain('Des étalements différents')
   })
 
+  it('shows no stray separator before anything is saved', async () => {
+    renderJourney(`/modules/${STAT}/test`)
+
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    expect(screen.getByText(/0 answered/).textContent).toBe('Question 1 of 4 · 0 answered')
+  })
+
   it('lets a student move between questions in any order', async () => {
     const user = renderJourney(`/modules/${STAT}/test`)
 
@@ -149,7 +156,7 @@ describe('taking the test', () => {
       (await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement,
     )
 
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
     const module = (await repo.student.module(STAT))!
     expect(module.testStatus).toBe('handed-in')
   })
@@ -159,7 +166,7 @@ describe('taking the test', () => {
     await repo.student.handIn(attempt.id)
 
     renderJourney(`/modules/${STAT}/test`)
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
   })
 
   it('shows a refusal rather than pretending an answer was saved', async () => {
@@ -180,6 +187,36 @@ describe('taking the test', () => {
 // student wrote is either in the database or flagged on their screen — never
 // lost in silence (review PU-04, 18 Nov 2026).
 describe('saving on a classroom wifi', () => {
+  it('sends a failed answer again when the student hands in', async () => {
+    const user = renderJourney(`/modules/${STAT}/test`)
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    const saves = holdSaves()
+
+    await user.click(screen.getByRole('radio', { name: 'Des étalements différents' }))
+    await saves.cut() // the wifi drops; the choice stays on screen, unsaved
+    expect(await screen.findByRole('alert')).toHaveTextContent(/question 1 did not save/i)
+
+    await user.click(screen.getByRole('button', { name: /question 4, not answered/i }))
+    await user.click(screen.getByRole('button', { name: /^hand in$/i }))
+    await user.click((await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement)
+
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
+    expect(await storedAnswers()).toContain('Des étalements différents')
+  })
+
+  it('goes to the confirmation when the test turns out to be handed in already', async () => {
+    const user = renderJourney(`/modules/${STAT}/test`)
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    // The first hand-in arrived; only its reply was lost on the way back.
+    await repo.student.handIn((await repo.student.test(STAT))!.attempt!.id)
+
+    await user.click(screen.getByRole('button', { name: /question 4, not answered/i }))
+    await user.click(screen.getByRole('button', { name: /^hand in$/i }))
+    await user.click((await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement)
+
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
+  })
+
   it('waits for the last save before handing in', async () => {
     const user = renderJourney(`/modules/${STAT}/test`)
     await screen.findByRole('heading', { name: 'Statistiques commerciales' })
@@ -195,9 +232,26 @@ describe('saving on a classroom wifi', () => {
     expect(handIn).not.toHaveBeenCalled()
     await saves.release()
 
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
     expect(handIn).toHaveBeenCalledTimes(1)
     expect(await storedAnswers()).toContain('Des étalements différents')
+  })
+
+  it('sends one save at a time per question, and skips a choice already replaced', async () => {
+    const user = renderJourney(`/modules/${STAT}/test`)
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    const saves = holdSaves()
+
+    await user.click(screen.getByRole('radio', { name: 'Une erreur de calcul' }))
+    await user.click(screen.getByRole('radio', { name: 'Des médianes différentes' }))
+    await user.click(screen.getByRole('radio', { name: 'Des étalements différents' }))
+    // The first is on the wire; the others wait behind it instead of racing it.
+    expect(saves.spy).toHaveBeenCalledTimes(1)
+
+    await saves.release()
+    await waitFor(() => expect(screen.getByText('Saved', { exact: true })).toBeInTheDocument())
+    expect(saves.spy).toHaveBeenCalledTimes(2) // the middle choice was never sent
+    expect(await storedAnswers()).toEqual(['Des étalements différents'])
   })
 
   it('keeps a failed save on screen after another question saves', async () => {
@@ -253,7 +307,7 @@ describe('saving on a classroom wifi', () => {
     // An edit typed now would reach the server after the attempt closes.
     expect(screen.getByLabelText(/your answer/i)).toBeDisabled()
     await saves.release()
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
   })
 
   it('never drops a typed answer when the next tap comes before the pause', async () => {
@@ -287,5 +341,33 @@ describe('saving on a classroom wifi', () => {
     await waitFor(async () => expect(await storedAnswers()).toContain('Un niveau de satisfaction'), {
       timeout: 2000,
     })
+  })
+})
+
+describe('the time left', () => {
+  /** Starts Léa's attempt as if it had begun `minutesAgo` minutes ago (negative: a clock ahead). */
+  async function startedAgo(minutesAgo: number) {
+    const attempt = await repo.student.startAttempt(STAT)
+    repo.state.attempts.find((a) => a.id === attempt.id)!.startedAt = new Date(
+      Date.now() - minutesAgo * 60_000,
+    ).toISOString()
+  }
+
+  it('counts down from the start of the attempt', async () => {
+    await startedAgo(15)
+    renderJourney(`/modules/${STAT}/test`)
+    expect(await screen.findByRole('timer')).toHaveTextContent('5 min left')
+  })
+
+  it('never shows more than the time limit when the phone clock is behind', async () => {
+    await startedAgo(-10)
+    renderJourney(`/modules/${STAT}/test`)
+    expect(await screen.findByRole('timer')).toHaveTextContent('20 min left')
+  })
+
+  it('says the time is up rather than a negative number', async () => {
+    await startedAgo(21)
+    renderJourney(`/modules/${STAT}/test`)
+    expect(await screen.findByRole('timer')).toHaveTextContent('Time is up')
   })
 })

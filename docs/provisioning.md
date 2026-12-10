@@ -20,11 +20,17 @@ and module repeat on each line of that class.
 | `module_language` | no | `fr` or `en`, default `en` |
 | `session_count` | no | how many sessions the module has |
 
+Save the file as **CSV UTF-8**. A file saved in another encoding is refused (its
+accents arrive garbled), and so is a cell with a line break or a `$`. A French
+Excel that separates cells with `;` is read as is.
+
 The email matters more than anything else here: sign-up is refused for any
 address that is not in this list (`PULSE_NO_PROFILE`). A typo means a student
 standing in class unable to get in.
 
 **The filled-in file holds personal data. Keep it out of the repository.**
+`.gitignore` refuses every `*.csv` except the example, and every `provision*.sql`,
+as a safety net. Still keep the real file outside the repository folder.
 
 ## 2. Generate the SQL
 
@@ -107,9 +113,12 @@ refused as soon as a student has started a test in it (the attempts keep it).
 ## 4. Then, in the app
 
 Sign in as the master account, open the module, write the entrance test and
-publish it. Students create their account with the address you listed, choose a
-password, and the module is waiting for them.
+publish it. Students create their account with the address you listed, open the
+link in the email Pulse sends, and choose their password there.
 
-Before a real class, check that **email confirmation is ON** in Supabase Auth
-for that project — without it, anyone who knows a classmate's address could
-claim their seat.
+**Right after running the SQL on prod**, create each founder's account in
+Supabase → Authentication → Users → Add user → Create new user: the address
+given to `--staff`, a password, **Auto Confirm User** ticked. Until then,
+whoever signs up first with a founder's address holds the master account.
+
+Before a real class, check that **email confirmation is ON** for that project.

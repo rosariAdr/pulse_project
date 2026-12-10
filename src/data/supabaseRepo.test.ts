@@ -117,6 +117,8 @@ const cutMessages = [
   'TypeError: NetworkError when attempting to fetch resource.',
   'TypeError: Load failed',
   'TypeError: fetch failed',
+  'TimeoutError: signal timed out', // Chrome, when AbortSignal.timeout fires
+  'TimeoutError: The operation timed out.', // Firefox, Safari
 ]
 const databaseCut = (message: string) => ({ data: null, error: { message, details: '', hint: '', code: '' } })
 
@@ -220,7 +222,7 @@ describe('the test day, when the connection drops', () => {
 
   it('says the connection failed when the cut comes while checking who is signed in', async () => {
     const repo = createSupabaseRepo(clientThatAnswers({ getUser: authCut }))
-    expect(await codeOf(() => repo.student.handIn('attempt-1'))).toBe('OFFLINE')
+    expect(await codeOf(() => repo.student.modules())).toBe('OFFLINE')
   })
 
   it.each(cutMessages)('tells a failed save from a refusal on a cut (%s)', async (message) => {
@@ -243,6 +245,208 @@ describe('the test day, when the connection drops', () => {
     const signedOut = { data: { user: null }, error: new AuthSessionMissingError() }
     const repo = createSupabaseRepo(clientThatAnswers({ getUser: signedOut }))
     expect(await repo.auth.current()).toBeNull()
-    expect(await codeOf(() => repo.student.handIn('attempt-1'))).toBe('NOT_AUTHORISED')
+    expect(await codeOf(() => repo.student.modules())).toBe('NOT_AUTHORISED')
+  })
+})
+
+describe('the owner of the mailbox sets the password (D1)', () => {
+  it('sends the confirmation link to the choose-password screen', async () => {
+    let options: unknown
+    const client = {
+      auth: {
+        signUp: async (args: { options?: unknown }) => {
+          options = args.options
+          return { data: { user: { id: 'new-user' }, session: null }, error: null }
+        },
+        getUser: async () => ({ data: { user: null }, error: null }),
+      },
+    } as unknown as SupabaseClient
+    await codeOf(() => createSupabaseRepo(client).auth.claimProfile('a.benkirane@idrac.example', 'a-good-password'))
+    expect(options).toEqual({ emailRedirectTo: `${globalThis.location.origin}/reset-password` })
+  })
+
+  function clientForPassword(updateError: unknown, signOutError: unknown = null) {
+    const calls: unknown[] = []
+    const client = {
+      auth: {
+        updateUser: async () => (calls.push('updateUser'), { data: { user: null }, error: updateError }),
+        signOut: async (opts: unknown) => (calls.push(['signOut', opts]), { error: signOutError }),
+      },
+    } as unknown as SupabaseClient
+    return { repo: createSupabaseRepo(client), calls }
+  }
+
+  it('signs every other session out once the password is set', async () => {
+    const { repo, calls } = clientForPassword(null)
+    await repo.auth.updatePassword('a-good-password')
+    expect(calls).toEqual(['updateUser', ['signOut', { scope: 'others' }]])
+  })
+
+  it('accepts the password the account already has — typed at the door, then again here', async () => {
+    const same = new AuthApiError('New password should be different from the old password.', 422, 'same_password')
+    const { repo, calls } = clientForPassword(same)
+    await expect(repo.auth.updatePassword('a-good-password')).resolves.toBeUndefined()
+    expect(calls).toContainEqual(['signOut', { scope: 'others' }])
+  })
+
+  it('says the connection failed when the other sessions could not be signed out', async () => {
+    const { repo } = clientForPassword(null, new AuthRetryableFetchError('Failed to fetch', 0))
+    expect(await codeOf(() => repo.auth.updatePassword('a-good-password'))).toBe('OFFLINE')
+  })
+})
+
+describe('saving and handing in, on the test day', () => {
+  function recordingClient() {
+    const calls: string[] = []
+    const query = { select: () => query, eq: () => query, single: async () => ({ data: null, error: null }) }
+    const client = {
+      auth: { getUser: async () => (calls.push('getUser'), { data: { user: { id: 'user-1' } }, error: null }) },
+      from: (name: string) => (calls.push(`from:${name}`), query),
+      rpc: async (fn: string) => (calls.push(`rpc:${fn}`), { data: '2026-11-19T09:20:00Z', error: null }),
+    } as unknown as SupabaseClient
+    return { repo: createSupabaseRepo(client), calls }
+  }
+
+  it('saves an answer in one call — the database function checks who is calling', async () => {
+    const { repo, calls } = recordingClient()
+    await repo.student.saveAnswer('attempt-1', 'question-1', 'An answer')
+    expect(calls).toEqual(['rpc:save_answer'])
+  })
+
+  it('hands in without asking who is signed in first', async () => {
+    const { repo, calls } = recordingClient()
+    await repo.student.handIn('attempt-1')
+    expect(calls).toEqual(['rpc:hand_in_attempt', 'from:attempts'])
+  })
+})
+
+/**
+ * A stand-in that answers each table with fixed rows (a list, or one row),
+ * records inserts, and cuts every read of one table.
+ */
+function clientWithTables(rows: Record<string, unknown>, options: { cut?: string; insertError?: unknown } = {}) {
+  const inserts: Record<string, unknown> = {}
+  const from = (name: string) => {
+    const value = rows[name] ?? null
+    const answer = options.cut === name ? databaseCut('TypeError: Failed to fetch') : { data: value, error: null }
+    const one = options.cut === name ? answer : { data: Array.isArray(value) ? (value[0] ?? null) : value, error: null }
+    const query: Record<string, unknown> = {}
+    for (const step of ['select', 'eq', 'neq', 'in', 'not', 'order', 'limit', 'range', 'update', 'delete']) {
+      query[step] = () => query
+    }
+    query.insert = (row: object) => {
+      inserts[name] = row
+      const result = options.insertError ? { data: null, error: options.insertError } : { data: { id: 'new', ...row }, error: null }
+      return { select: () => ({ single: async () => result }) }
+    }
+    query.maybeSingle = async () => one
+    query.single = async () => one
+    query.then = (resolve: (r: unknown) => unknown) => Promise.resolve(answer).then(resolve)
+    return query
+  }
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } }, error: null }) },
+    from,
+    rpc: async () => ({ data: null, error: null }),
+  } as unknown as SupabaseClient
+  return { client, inserts }
+}
+
+const MASTER = { id: 'staff-1', display_name: 'Master (fictional)', email: 'master@pulse.example' }
+
+describe('writing the questions of a draft', () => {
+  const question = { kind: 'short' as const, prompt: 'After a removal', options: null, skill: null }
+
+  it('numbers a new question after the highest one, gaps included', async () => {
+    // Positions 1 and 3 are left: question 2 was removed.
+    const { client, inserts } = clientWithTables({ staff_accounts: MASTER, test_questions: [{ position: 3 }] })
+    await createSupabaseRepo(client).teacher.addQuestion('test-1', question)
+    expect(inserts.test_questions).toMatchObject({ position: 4 })
+  })
+
+  it('never calls a clash between questions "already started"', async () => {
+    const clash = { message: 'duplicate key value violates unique constraint', code: '23505', details: '', hint: '' }
+    const { client } = clientWithTables({ staff_accounts: MASTER, test_questions: [{ position: 3 }] }, { insertError: clash })
+    expect(await codeOf(() => createSupabaseRepo(client).teacher.addQuestion('test-1', question))).not.toBe('ATTEMPT_EXISTS')
+  })
+})
+
+describe('a read that fails is said, never shown as empty', () => {
+  const STUDENT_TABLES = {
+    student_profiles: [{ ...STUDENT_ROW, classes: { name: 'B1 · Groupe 2' } }],
+    tests: { id: 'test-1', time_limit_minutes: 20 },
+    modules: { title: 'Statistiques commerciales' },
+    test_questions: [],
+    attempts: { id: 'attempt-1', test_id: 'test-1', student_profile_id: 'profile-1', started_at: '2026-11-19T09:00:00Z', submitted_at: null },
+  }
+
+  it('says the connection failed rather than reopening a test with no saved answers', async () => {
+    const { client } = clientWithTables(STUDENT_TABLES, { cut: 'answers' })
+    expect(await codeOf(() => createSupabaseRepo(client).student.test('module-1'))).toBe('OFFLINE')
+  })
+
+  it('says the connection failed rather than a test without questions', async () => {
+    const { client } = clientWithTables(STUDENT_TABLES, { cut: 'test_questions' })
+    expect(await codeOf(() => createSupabaseRepo(client).student.test('module-1'))).toBe('OFFLINE')
+  })
+
+  it('says the connection failed rather than "not handed in" for everyone', async () => {
+    const { client } = clientWithTables(
+      {
+        staff_accounts: MASTER,
+        modules: { id: 'module-1', title: 'Statistiques commerciales' },
+        tests: [{ id: 'test-1', status: 'published', version: 1 }],
+        test_questions: [],
+        student_profiles: [],
+      },
+      { cut: 'attempts' },
+    )
+    expect(await codeOf(() => createSupabaseRepo(client).teacher.rawResults('module-1'))).toBe('OFFLINE')
+  })
+})
+
+describe('asking for a reset link', () => {
+  const clientWhoseResetReturns = (error: unknown) =>
+    ({ auth: { resetPasswordForEmail: async () => ({ data: {}, error }) } }) as unknown as SupabaseClient
+
+  it('says so when too many requests come from the network', async () => {
+    const limited = new AuthApiError('Email rate limit exceeded', 429, 'over_email_send_rate_limit')
+    const repo = createSupabaseRepo(clientWhoseResetReturns(limited))
+    expect(await codeOf(() => repo.auth.requestPasswordReset('student@school.example'))).toBe('RATE_LIMITED')
+  })
+
+  it('says the connection failed when the request never left', async () => {
+    const repo = createSupabaseRepo(clientWhoseResetReturns(new AuthRetryableFetchError('Failed to fetch', 0)))
+    expect(await codeOf(() => repo.auth.requestPasswordReset('student@school.example'))).toBe('OFFLINE')
+  })
+
+  it('still says nothing about whether the email exists', async () => {
+    const repo = createSupabaseRepo(clientWhoseResetReturns(null))
+    await expect(repo.auth.requestPasswordReset('stranger@nowhere.example')).resolves.toBeUndefined()
+  })
+})
+
+describe('a reset link that has expired, on the choose-password screen', () => {
+  it('says the link is invalid and signs nobody out', async () => {
+    const calls: string[] = []
+    const client = {
+      auth: {
+        updateUser: async () => ({ data: { user: null }, error: new AuthSessionMissingError() }),
+        signOut: async () => (calls.push('signOut'), { error: null }),
+      },
+    } as unknown as SupabaseClient
+    expect(await codeOf(() => createSupabaseRepo(client).auth.updatePassword('a-good-password'))).toBe('RESET_LINK_INVALID')
+    expect(calls).toEqual([])
+  })
+})
+
+describe('starting the test twice', () => {
+  it('says the attempt exists when the database refuses a second one', async () => {
+    const clash = { message: 'duplicate key value violates unique constraint', code: '23505', details: '', hint: '' }
+    const { client } = clientWithTables(
+      { student_profiles: [{ ...STUDENT_ROW, classes: { name: 'B1' } }], tests: { id: 'test-1', time_limit_minutes: 30 } },
+      { insertError: clash },
+    )
+    expect(await codeOf(() => createSupabaseRepo(client).student.startAttempt('module-1'))).toBe('ATTEMPT_EXISTS')
   })
 })

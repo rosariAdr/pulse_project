@@ -31,9 +31,10 @@ type Load =
 
 const CSV_COLUMNS = ['student', 'class', 'question', 'prompt', 'response', 'handed_in_at'] as const
 
-/** RFC 4180: quote only the cells that need it, and double any quote inside. */
+/** RFC 4180 quoting, plus an apostrophe against Excel formulas: it shows in the cell, the price of never running a student's text. */
 function csvCell(value: string): string {
-  return /["\r\n,]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return /["\r\n,]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
 const answerKey = (profileId: string, questionId: string) => `${profileId}\u0000${questionId}`
@@ -149,7 +150,7 @@ export function RawResults() {
       <Shell>
         <Card>
           <p className="pl-muted" role="status">
-            {en.teacher.loading}
+            {en.common.loading}
           </p>
         </Card>
       </Shell>
@@ -368,7 +369,7 @@ function ByStudent({
               return (
                 <Fragment key={student.profileId}>
                   <tr
-                    className="pl-row cursor-pointer"
+                    className="cursor-pointer border-t border-[var(--pl-surface-line)] transition-colors duration-[220ms] hover:bg-[var(--pl-row-hover)]"
                     tabIndex={0}
                     aria-expanded={open}
                     aria-label={en.teacher.showAnswers(student.name)}

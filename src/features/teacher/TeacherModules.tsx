@@ -70,7 +70,7 @@ export function TeacherModules() {
       {load.kind === 'loading' && (
         <Card>
           <p className="pl-muted" role="status">
-            {en.teacher.loading}
+            {en.common.loading}
           </p>
         </Card>
       )}
@@ -152,7 +152,7 @@ export function ModuleActions({ moduleId }: { moduleId: string }) {
   return (
     <p className="mt-2 flex flex-wrap gap-2">
       <Link to={`/teacher/${moduleId}/test`} className="pl-btn pl-btn--secondary">
-        Entrance test
+        {en.teacher.entranceTest}
       </Link>
       <Link to={`/teacher/${moduleId}`} className="pl-btn pl-btn--ghost">
         {en.nav.rawResults}

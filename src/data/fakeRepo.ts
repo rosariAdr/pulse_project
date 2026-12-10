@@ -225,10 +225,13 @@ export function createFakeRepo(
   return {
     state,
 
-    /** Imitates the student opening the confirmation link. */
+    /** Imitates the student opening the confirmation link, which signs them in. */
     confirmEmail(email: string) {
       const account = state.accounts.find((a) => a.email === lower(email))
-      if (account) delete account.unconfirmed
+      if (account) {
+        delete account.unconfirmed
+        state.viewerEmail = lower(email)
+      }
       remember()
     },
 
@@ -450,7 +453,7 @@ export function createFakeRepo(
         const test = draftOrFail(testId)
         const row: QuestionRow = {
           testId,
-          id: `question-${state.questions.length + 1}`,
+          id: crypto.randomUUID(),
           position: questionsIn(state.questions, test.id).length + 1,
           ...checkedQuestion(question),
         }

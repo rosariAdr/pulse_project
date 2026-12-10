@@ -25,7 +25,7 @@ test('a student signs in, takes the test and hands it in', async ({ page }) => {
   // Question 1: a choice saves the moment it is made.
   await expect(page.getByText('Question 1 of 4')).toBeVisible()
   await page.getByRole('radio', { name: 'Des étalements différents' }).click()
-  await expect(page.getByText('Saved')).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
   // Question 3: a written answer saves when the field is left.
   await page.getByRole('button', { name: /Question 3, not answered/ }).click()
@@ -40,7 +40,7 @@ test('a student signs in, takes the test and hands it in', async ({ page }) => {
   await expect(dialog).toContainText('2 question(s) left blank')
   await dialog.getByRole('button', { name: 'Hand in', exact: true }).click()
 
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
   await expect(page.getByText(/nobody is ranked/i)).toBeVisible()
 })
 
@@ -50,7 +50,7 @@ test('answers survive a phone that reloads mid-test', async ({ page }) => {
   await page.getByRole('link', { name: 'Start the entrance test' }).click()
 
   await page.getByRole('radio', { name: 'Des étalements différents' }).click()
-  await expect(page.getByText('Saved')).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
   // The browser is killed and reopened — a dead battery, a switched app.
   await page.reload()
@@ -66,11 +66,11 @@ test('a handed-in test cannot be taken again', async ({ page }) => {
   await page.getByRole('button', { name: /Question 4/ }).click()
   await page.getByRole('button', { name: 'Hand in', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Hand in', exact: true }).click()
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
 
   // Going back to the test lands on the confirmation, not on the questions.
   await page.goto(`/modules/${DEMO.statModuleId}/test`)
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
 })
 

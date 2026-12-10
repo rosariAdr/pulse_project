@@ -18,6 +18,8 @@ npm run dev
 
 ## Working together
 
-- `main` is always deployable; Vercel deploys it to production.
-- Every change goes on a short branch (`feat/…`, `fix/…`, `docs/…`) and reaches `main` through a pull request. Vercel builds a preview for each branch.
+- `main` is production (Vercel, prod Supabase) and only ever receives `dev`, through a release pull request.
+- `dev` is the integration branch (Vercel preview, dev Supabase). Every change goes on a short branch cut from `dev` (`feat/…`, `fix/…`, `chore/…`, `docs/…`) and comes back through a pull request. The `app`, `e2e` and `database` checks must be green to merge.
+- Before a pull request: `npm run porte` (lint, types, unit, secret scan, build, Playwright). SQL changes also need a migration, a pgTAP test and `npm run db:reset && npm run db:test`.
+- Conventions: `AGENTS.md`. Product context and decisions: `CLAUDE.md`. Tests: `docs/testing.md`. Provisioning a class: `docs/provisioning.md`. Pilot: `docs/pilot/`.
 - After a work session, update the task's status on the Notion Scrum Board.

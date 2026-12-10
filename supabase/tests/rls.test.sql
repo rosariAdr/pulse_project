@@ -26,9 +26,9 @@ insert into exercises (id, session_id, position, kind, prompt) values
   ('40000000-0000-4000-8000-000000000109', '40000000-0000-4000-8000-000000000009', 1, 'short', 'On-time exercise');
 
 -- ---------------------------------------------------------------- the door
-select throws_ok(
+select throws_like(
   $$ insert into auth.users (id, email) values ('10000000-0000-4000-8000-000000000099', 'stranger@nowhere.example') $$,
-  'P0001', null, 'sign-up with an email that matches no profile is refused (no self-enrollment)');
+  '%PULSE_NO_PROFILE%', 'sign-up with an email that matches no profile is refused (no self-enrollment)');
 
 select lives_ok(
   $$ insert into auth.users (id, email) values ('10000000-0000-4000-8000-0000000000a1', 'L.Fontaine@idrac.example') $$,
@@ -112,9 +112,9 @@ select isnt((select submitted_at from attempts where id = '20000000-0000-4000-80
 select set_config('role', 'postgres', true);
 update sessions set scheduled_on = current_date - 1 where id = '40000000-0000-4000-8000-000000000010';
 select pg_temp.act_as('10000000-0000-4000-8000-0000000000a1');
-select throws_ok(
+select throws_like(
   $$ update answers set response = 'edited after the deadline' where id = '30000000-0000-4000-8000-000000000109' $$,
-  'P0001', null, 'an on-time answer is frozen once the next session opens (report line)');
+  '%PULSE_REPORT_FROZEN%', 'an on-time answer is frozen once the next session opens (report line)');
 
 -- ------------------------------------------------- as Yanis (same class)
 select pg_temp.act_as('10000000-0000-4000-8000-0000000000a2');
@@ -134,12 +134,12 @@ select throws_ok(
 select pg_temp.act_as('10000000-0000-4000-8000-000000000001');
 select is((select count(*) from raw_results where student_name = 'Léa Fontaine')::int, 3,
   'the master account reads raw results (test + exercise answers, late flagged)');
-select throws_ok(
+select throws_like(
   $$ update test_questions set prompt = 'edited' where id = '00000000-0000-4000-8000-000000000301' $$,
-  'P0001', null, 'a published test is frozen — questions cannot be edited');
-select throws_ok(
+  '%PULSE_TEST_FROZEN%', 'a published test is frozen — questions cannot be edited');
+select throws_like(
   $$ update tests set status = 'draft' where id = '00000000-0000-4000-8000-000000000201' $$,
-  'P0001', null, 'a published test cannot return to draft');
+  '%PULSE_TEST_FROZEN%', 'a published test cannot return to draft');
 
 -- ------------------------------------------------------------ anonymous
 select set_config('role', 'anon', true), set_config('request.jwt.claims', '', true);

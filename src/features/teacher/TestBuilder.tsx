@@ -12,9 +12,9 @@ import { en, messageForError } from '../../i18n/en'
 import { Button, Card, StatusPill, TextAreaField, TextField } from '../../ui/pulse-ui-kit/react'
 
 const KINDS: { value: QuestionKind; label: string; help: string }[] = [
-  { value: 'mcq', label: 'Multiple choice', help: 'A few options, one picked. Quick to answer, quick to read.' },
-  { value: 'short', label: 'Short answer', help: 'A sentence or two, in the student’s own words.' },
-  { value: 'judgment', label: 'Judgment', help: 'What would you check, and why. Longer to read, worth it.' },
+  { value: 'mcq', label: en.teacher.kindMcq, help: en.teacher.kindMcqHelp },
+  { value: 'short', label: en.teacher.kindShort, help: en.teacher.kindShortHelp },
+  { value: 'judgment', label: en.teacher.kindJudgment, help: en.teacher.kindJudgmentHelp },
 ]
 
 const emptyDraft: NewQuestion = { kind: 'mcq', prompt: '', options: ['', ''], skill: null }
@@ -115,15 +115,15 @@ export function TestBuilder() {
     })
   }
 
-  if (loading) return <p className="text-ink-muted">{en.teacher.loading}</p>
+  if (loading) return <p className="text-ink-muted">{en.common.loading}</p>
 
   return (
     <div className="grid gap-5">
       <header className="grid gap-1">
-        <h1 className="font-serif text-h3">Entrance test</h1>
+        <h1 className="font-serif text-h3">{en.test.title}</h1>
         {test && (
           <p className="text-ink-muted text-sm">
-            {test.moduleTitle} · version {test.version} · {test.questions.length} question(s)
+            {en.teacher.version(test.moduleTitle, test.version, test.questions.length)}
           </p>
         )}
       </header>
@@ -136,12 +136,10 @@ export function TestBuilder() {
 
       {!test && (
         <Card>
-          <h2 className="font-serif text-title">No test yet</h2>
-          <p className="text-ink-muted">
-            Write the questions here, then publish. Students take it in the first class; nothing is marked.
-          </p>
+          <h2 className="font-serif text-title">{en.teacher.noTestTitle}</h2>
+          <p className="text-ink-muted">{en.teacher.noTestHelp}</p>
           <Button variant="primary" onClick={() => void startDraft()}>
-            Start the test
+            {en.teacher.startTest}
           </Button>
         </Card>
       )}
@@ -153,14 +151,9 @@ export function TestBuilder() {
               {test.status === 'published' ? en.status.published : en.status.draft}
             </StatusPill>
             {test.status === 'published' ? (
-              <p className="text-ink-muted">
-                Published — {test.handedIn} student(s) have handed it in. It cannot change now. To ask
-                something different, start version {test.version + 1}.
-              </p>
+              <p className="text-ink-muted">{en.teacher.publishedNote(test.handedIn, test.version + 1)}</p>
             ) : (
-              <p className="text-ink-muted">
-                A draft: students cannot see it yet. Publishing is final, so read it through first.
-              </p>
+              <p className="text-ink-muted">{en.teacher.draftNote}</p>
             )}
           </Card>
 
@@ -182,9 +175,9 @@ export function TestBuilder() {
                   )}
                   {editable && (
                     <div className="flex gap-2">
-                      <Button onClick={() => edit(q)}>Edit</Button>
+                      <Button onClick={() => edit(q)}>{en.teacher.edit}</Button>
                       <Button variant="risk" onClick={() => void remove(q)}>
-                        Remove
+                        {en.teacher.remove}
                       </Button>
                     </div>
                   )}
@@ -195,7 +188,7 @@ export function TestBuilder() {
 
           {editable && (
             <Card well>
-              <h2 className="font-serif text-title">{editing ? 'Edit the question' : 'Add a question'}</h2>
+              <h2 className="font-serif text-title">{editing ? en.teacher.editQuestion : en.teacher.addQuestionTitle}</h2>
 
               <div className="flex flex-wrap gap-2">
                 {KINDS.map((k) => (
@@ -219,7 +212,7 @@ export function TestBuilder() {
 
               <TextAreaField
                 id="question-prompt"
-                label="The question"
+                label={en.teacher.theQuestion}
                 rows={3}
                 value={draft.prompt}
                 onChange={(e) => setDraft((d) => ({ ...d, prompt: e.target.value }))}
@@ -227,12 +220,12 @@ export function TestBuilder() {
 
               {draft.kind === 'mcq' && (
                 <fieldset className="grid gap-2 border-0 p-0">
-                  <legend className="pl-label">Options</legend>
+                  <legend className="pl-label">{en.teacher.options}</legend>
                   {(draft.options ?? []).map((option, i) => (
                     <TextField
                       key={i}
                       id={`option-${i}`}
-                      label={`Option ${i + 1}`}
+                      label={en.teacher.optionN(i + 1)}
                       value={option}
                       onChange={(e) =>
                         setDraft((d) => ({
@@ -245,22 +238,22 @@ export function TestBuilder() {
                   <Button
                     onClick={() => setDraft((d) => ({ ...d, options: [...(d.options ?? []), ''] }))}
                   >
-                    Add an option
+                    {en.teacher.addOption}
                   </Button>
                 </fieldset>
               )}
 
               <TextField
                 id="question-skill"
-                label="Skill (optional)"
-                hint="What this question tells you about, e.g. Dispersion"
+                label={en.teacher.skill}
+                hint={en.teacher.skillHint}
                 value={draft.skill ?? ''}
                 onChange={(e) => setDraft((d) => ({ ...d, skill: e.target.value || null }))}
               />
 
               <div className="flex gap-2">
                 <Button variant="primary" onClick={() => void saveQuestion()}>
-                  {editing ? en.common.save : 'Add the question'}
+                  {editing ? en.common.save : en.teacher.addQuestion}
                 </Button>
                 {editing && (
                   <Button
@@ -278,19 +271,16 @@ export function TestBuilder() {
 
           {editable && test.questions.length > 0 && !confirming && (
             <Button variant="primary" size="lg" onClick={() => setConfirming(true)}>
-              Publish to the class
+              {en.teacher.publishToClass}
             </Button>
           )}
 
           {confirming && (
-            <Card role="dialog" aria-label="Publish to the class">
-              <p>
-                Publish {test.questions.length} question(s)? Students can take the test straight away, and the
-                questions can no longer change.
-              </p>
+            <Card role="dialog" aria-label={en.teacher.publishToClass}>
+              <p>{en.teacher.confirmPublish(test.questions.length)}</p>
               <div className="flex gap-2">
                 <Button variant="primary" onClick={() => void publish()}>
-                  Publish
+                  {en.teacher.publish}
                 </Button>
                 <Button onClick={() => setConfirming(false)}>{en.common.cancel}</Button>
               </div>

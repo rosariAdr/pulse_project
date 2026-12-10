@@ -4,6 +4,9 @@
  */
 const JWT = /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g
 const SECRET_KEY = /sb_secret_[A-Za-z0-9_-]{8,}/
+const ACCESS_TOKEN = /sbp_[A-Za-z0-9]{40}/
+const GITHUB_TOKEN = /gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}/
+const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/
 const DB_URL = /postgres(?:ql)?:\/\/[^:\s/@]+:([^@\s]+)@([^/\s:]+)/g
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '0.0.0.0', 'db', 'host.docker.internal'])
 
@@ -33,6 +36,9 @@ export function findSecrets(path, text) {
       }
     }
     if (SECRET_KEY.test(content)) findings.push({ path, line, reason: 'a Supabase secret key' })
+    if (ACCESS_TOKEN.test(content)) findings.push({ path, line, reason: 'a Supabase access token' })
+    if (GITHUB_TOKEN.test(content)) findings.push({ path, line, reason: 'a GitHub token' })
+    if (PRIVATE_KEY.test(content)) findings.push({ path, line, reason: 'a private key' })
     for (const match of content.matchAll(DB_URL)) {
       const [, password, host] = match
       if (!LOCAL_HOSTS.has(host) && !isPlaceholder(password)) {
