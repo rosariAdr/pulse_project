@@ -13,22 +13,24 @@ export const en = {
     sendReset: "Send me a reset link",
     resetSent: "If this email has a Pulse profile, a reset link is on its way.",
     noProfile: "This email has no Pulse profile. Check the address your teacher registered, or ask them.",
-    checkInbox: "Almost there: we sent a confirmation link to your school email. Open it, then sign in here.",
+    checkInbox:
+      "Almost there: open the link we sent to your school email, and choose your password there. Already have one? Sign in, or use “Forgot your password?”.",
     backToSignIn: "Back to sign in",
-    newPassword: "New password",
-    setNewPassword: "Set my new password",
-    passwordChanged: "Your password is changed. Use it from now on.",
+    choosePassword: "Choose your password",
+    yourPassword: "Your password",
+    savePassword: "Save my password",
+    passwordChanged: "Your password is saved. Use it from now on.",
     continue: "Continue",
     passwordTooShort: (min: number) => `Choose a password of at least ${min} characters.`,
+    tagline: "Learning, measured",
+    claimIntro: "Your teacher registered you. Use the school address they have, and choose a password.",
+    resetIntro: "We'll send a link to set a new password.",
+    passwordHint: (min: number) => `At least ${min} characters`,
   },
   nav: {
-    home: "Home",
     myModules: "My modules",
-    myResults: "My results",
-    myProgress: "My progress",
     rawResults: "Raw results",
     signOut: "Sign out",
-    menu: "Menu",
   },
   test: {
     start: "Start the entrance test",
@@ -36,6 +38,14 @@ export const en = {
     saved: "Saved",
     saving: "Saving…",
     timeLeft: (min: number) => `${min} min left`,
+    title: "Entrance test",
+    yourAnswer: "Your answer",
+    questionsLabel: "Questions",
+    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
+    progress: (n: number, total: number, answered: number) => `Question ${n} of ${total} · ${answered} answered`,
+    questionState: (n: number, answered: boolean) => `Question ${n}${answered ? ", answered" : ", not answered"}`,
+    blankLeft: (n: number) => `${n} question(s) left blank. That is allowed.`,
+    timeUp: "Time is up. Hand in now: your saved answers are kept.",
     handIn: "Hand in",
     confirmHandIn: "Hand in now? You won't be able to change your answers.",
     handedIn: "Handed in. Your module is unlocked.",
@@ -45,27 +55,62 @@ export const en = {
     unsavedOnHandIn: (n: number) => `${n} answer(s) not saved. If you hand in now, they will be lost.`,
     savingBeforeHandIn: "Saving your last answers before handing in…",
   },
-  exercise: {
-    submit: "Submit",
-    late: "Late",
-    lateNote: "Submitted after the next session opened. It still counts in your progress.",
-    frozen: "Your on-time answer is now part of the session report and can no longer be edited.",
-  },
   status: {
     handedIn: "Handed in",
     inProgress: "In progress",
-    notStarted: "Not started",
     draft: "Draft",
     published: "Published",
-    prepared: "Prepared",
     closed: "Closed",
     noTest: "No test",
   },
+  student: {
+    module: "Module",
+    noTest: "No test yet",
+    toTake: "Entrance test to take",
+    noModules: "No module yet. Your teacher attaches your class to a module before the first session.",
+    notYours: "This module is not one of yours.",
+    notPublished: "Your teacher has not published the entrance test for this module yet.",
+    intro: (n: number, min: number) =>
+      `${n} questions, about ${min} minutes, taken in class. It is not marked: it shows your teacher where to start.`,
+    resumeNote: "You have started. Your answers are saved as you write them.",
+    handedInNote: "Handed in. Your answers are with your teacher; nobody else can read them.",
+    handedInPrivate: "Your answers are with your teacher. No one else can read them, and nobody is ranked.",
+    nothingElse: "There is nothing else to do now — your teacher will use these answers to start the course.",
+    backToModule: "Back to the module",
+  },
   teacher: {
+    entranceTest: "Entrance test",
+    version: (module: string, v: number, n: number) => `${module} · version ${v} · ${n} question(s)`,
+    noTestTitle: "No test yet",
+    noTestHelp: "Write the questions here, then publish. Students take it in the first class; nothing is marked.",
+    startTest: "Start the test",
+    publishedNote: (handedIn: number, next: number) =>
+      `Published — ${handedIn} student(s) have handed it in. It cannot change now. To ask something different, start version ${next}.`,
+    draftNote: "A draft: students cannot see it yet. Publishing is final, so read it through first.",
+    edit: "Edit",
+    remove: "Remove",
+    editQuestion: "Edit the question",
+    addQuestionTitle: "Add a question",
+    theQuestion: "The question",
+    options: "Options",
+    optionN: (n: number) => `Option ${n}`,
+    addOption: "Add an option",
+    skill: "Skill (optional)",
+    skillHint: "What this question tells you about, e.g. Dispersion",
+    addQuestion: "Add the question",
+    publishToClass: "Publish to the class",
+    publish: "Publish",
+    confirmPublish: (n: number) =>
+      `Publish ${n} question(s)? Students can take the test straight away, and the questions can no longer change.`,
+    kindMcq: "Multiple choice",
+    kindMcqHelp: "A few options, one picked. Quick to answer, quick to read.",
+    kindShort: "Short answer",
+    kindShortHelp: "A sentence or two, in the student’s own words.",
+    kindJudgment: "Judgment",
+    kindJudgmentHelp: "What would you check, and why. Longer to read, worth it.",
     modulesTitle: "Modules",
     modulesIntro: "The modules you teach, with the state of each entrance test.",
     modulesEmpty: "No module yet. Create one, then attach a class to it.",
-    loading: "Loading…",
     sessions: (n: number) => `${n} session${n === 1 ? "" : "s"}`,
     students: (n: number) => `${n} student${n === 1 ? "" : "s"}`,
     noClass: "No class attached yet",
@@ -95,6 +140,14 @@ export const en = {
     exportCsv: "Export CSV",
     demoData: "Demo data — fictional",
     error: "Something went wrong. Try again.",
+    retry: "Try again",
+    reload: "Reload",
+    loading: "Loading…",
+    busy: "…",
+    appName: "Pulse",
+    toLightMode: "Switch to light mode",
+    toDarkMode: "Switch to dark mode",
+    adminTeacher: "Admin + teacher",
   },
 } as const;
 
@@ -119,20 +172,11 @@ export const errorMessages = {
   TEST_EMPTY: "Add at least one question before publishing.",
   TEST_ALREADY_DRAFTED: "There is already a draft for this module.",
   QUESTION_INCOMPLETE: "This question is not complete yet.",
-  RESET_LINK_INVALID: "This reset link has expired or was already used. Ask for a new one from the sign-in page.",
+  RESET_LINK_INVALID: "This link has expired or was already used. On the sign-in page, use “Forgot your password?” to get a new one.",
   NOT_AUTHORISED: "You cannot do that.",
   UNKNOWN: en.common.error,
 } as const;
 
 export function messageForError(code: keyof typeof errorMessages): string {
   return errorMessages[code] ?? en.common.error;
-}
-
-// Trigger names, for the rare path where a raw database message surfaces.
-export function messageForDbError(message: string): string {
-  if (message.includes("PULSE_NO_PROFILE")) return en.door.noProfile;
-  if (message.includes("PULSE_REPORT_FROZEN")) return en.exercise.frozen;
-  if (message.includes("PULSE_ATTEMPT_CLOSED")) return errorMessages.ATTEMPT_CLOSED;
-  if (message.includes("PULSE_TIME_UP")) return errorMessages.TIME_UP;
-  return en.common.error;
 }

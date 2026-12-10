@@ -29,6 +29,8 @@ const failedIds = (saves: Record<string, Save>) => Object.keys(saves).filter((id
  *   the wire; if one fails meanwhile, nothing is handed in until the student
  *   has seen what would be lost; meanwhile the answers are frozen, since an
  *   edit would reach an attempt that is closing;
+ * - saves of one question go one at a time, in order, so an older answer
+ *   can never land after a newer one;
  * - questions can be revisited in any order, because this is a starting point,
  *   not an exam;
  * - handing in asks once, and cannot be undone.
@@ -47,6 +49,7 @@ export function TestRun() {
   const [confirming, setConfirming] = useState(false)
   const [handingIn, setHandingIn] = useState<'waiting' | 'sending' | null>(null)
   const [loading, setLoading] = useState(true)
+  const [now, setNow] = useState(() => Date.now())
 
   /** The same save states, readable after an await (state would be stale there). */
   const savesNow = useRef<Record<string, Save>>({})
@@ -56,6 +59,8 @@ export function TestRun() {
   const inFlight = useRef(new Set<Promise<void>>())
   /** The last save sent for each question: only its outcome counts. */
   const latest = useRef(new Map<string, number>())
+  /** The last save of each question: the next one waits for it. */
+  const chains = useRef(new Map<string, Promise<void>>())
 
   // Open the test: load it, and start the attempt if this is the first visit.
   useEffect(() => {
@@ -77,7 +82,10 @@ export function TestRun() {
         }
 
         const open = loaded.attempt ?? (await repo.student.startAttempt(moduleId))
-        if (!cancelled) setAttempt(open)
+        if (!cancelled) {
+          setAttempt(open)
+          setNow(Date.now())
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof PulseError ? messageForError(e.code) : en.common.error)
       } finally {
@@ -88,6 +96,12 @@ export function TestRun() {
       cancelled = true
     }
   }, [repo, moduleId, navigate])
+
+  // The time left is shown in minutes: a refresh every 15 s is plenty.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
 
   const mark = useCallback((questionId: string, save: Save) => {
     savesNow.current = { ...savesNow.current, [questionId]: save }
@@ -107,14 +121,20 @@ export function TestRun() {
       latest.current.set(questionId, seq)
       mark(questionId, { state: 'saving' })
 
-      const save = (async () => {
+      const previous = chains.current.get(questionId) ?? Promise.resolve()
+      // Run whether the previous save fulfilled or rejected: one failed link must not skip every later save.
+      const run = async () => {
+        // A newer value for this question is queued behind: let it be the one sent.
+        if (latest.current.get(questionId) !== seq) return
         try {
           await repo.student.saveAnswer(attempt.id, questionId, value)
           if (latest.current.get(questionId) === seq) mark(questionId, { state: 'saved' })
         } catch (e) {
           if (latest.current.get(questionId) === seq) mark(questionId, { state: 'failed', error: errorText(e) })
         }
-      })()
+      }
+      const save = previous.then(run, run)
+      chains.current.set(questionId, save)
       inFlight.current.add(save)
       void save.finally(() => inFlight.current.delete(save))
       return save
@@ -152,6 +172,8 @@ export function TestRun() {
     setError(null)
     setHandingIn('waiting')
 
+    // A failed choice cannot be resent by tapping it again: send it now.
+    for (const id of failedIds(savesNow.current)) void persist(id, answers[id] ?? '')
     // Handing in closes the attempt: any save still on its way would be refused.
     while (pending.current.size > 0 || inFlight.current.size > 0) {
       for (const [questionId, queued] of pending.current) void persist(questionId, queued.value)
@@ -169,13 +191,18 @@ export function TestRun() {
       await repo.student.handIn(attempt.id)
       navigate(`/modules/${moduleId}/handed-in`, { replace: true })
     } catch (e) {
+      // A retried hand-in whose first reply was lost: it did arrive.
+      if (e instanceof PulseError && e.code === 'ATTEMPT_CLOSED') {
+        navigate(`/modules/${moduleId}/handed-in`, { replace: true })
+        return
+      }
       setHandingIn(null)
       setConfirming(false)
       setError(errorText(e))
     }
   }
 
-  if (loading) return <p className="text-ink-muted">Loading…</p>
+  if (loading) return <p className="text-ink-muted">{en.common.loading}</p>
 
   if (!test || !attempt) {
     return (
@@ -184,6 +211,13 @@ export function TestRun() {
       </p>
     )
   }
+
+  // The server's start time, measured with the phone's clock: the clamp covers a clock that is off.
+  const limitMs = test.timeLimitMinutes * 60_000
+  const minutesLeft = Math.min(
+    test.timeLimitMinutes,
+    Math.max(0, Math.ceil((new Date(attempt.startedAt).getTime() + limitMs - now) / 60_000)),
+  )
 
   const question = test.questions[index]
   const answered = test.questions.filter((q) => (answers[q.id] ?? '').trim() !== '').length
@@ -210,10 +244,13 @@ export function TestRun() {
         <h1 className="font-serif text-h3">{test.moduleTitle}</h1>
         <Progress
           value={((index + 1) / test.questions.length) * 100}
-          label={`Question ${index + 1} of ${test.questions.length}`}
+          label={en.test.questionOf(index + 1, test.questions.length)}
         />
         <p className="text-ink-muted text-sm" aria-live="polite">
-          Question {index + 1} of {test.questions.length} · {answered} answered · <span>{saveStatus}</span>
+          {en.test.progress(index + 1, test.questions.length, answered)} · <span>{saveStatus}</span>
+        </p>
+        <p role="timer" className="text-ink-muted text-sm">
+          {minutesLeft > 0 ? en.test.timeLeft(minutesLeft) : en.test.timeUp}
         </p>
       </header>
 
@@ -229,7 +266,7 @@ export function TestRun() {
       )}
 
       <Card>
-        <p className="text-ink-muted text-xs uppercase">{question.skill ?? 'Entrance test'}</p>
+        <p className="text-ink-muted text-xs uppercase">{question.skill ?? en.test.title}</p>
         <h2 className="font-serif text-title">{question.prompt}</h2>
 
         {question.kind === 'mcq' && question.options ? (
@@ -251,7 +288,7 @@ export function TestRun() {
         ) : (
           <TextAreaField
             id={`q-${question.id}`}
-            label="Your answer"
+            label={en.test.yourAnswer}
             rows={5}
             maxLength={MAX_ANSWER_LENGTH}
             value={answers[question.id] ?? ''}
@@ -275,11 +312,11 @@ export function TestRun() {
       </nav>
 
       {/* Any question, in any order: a student who skipped one must be able to go back. */}
-      <ol className="flex flex-wrap gap-2" aria-label="Questions">
+      <ol className="flex flex-wrap gap-2" aria-label={en.test.questionsLabel}>
         {test.questions.map((q, i) => (
           <li key={q.id}>
             <Button
-              aria-label={`Question ${i + 1}${(answers[q.id] ?? '').trim() ? ', answered' : ', not answered'}`}
+              aria-label={en.test.questionState(i + 1, (answers[q.id] ?? '').trim() !== '')}
               aria-current={i === index ? 'step' : undefined}
               variant={i === index ? 'primary' : (answers[q.id] ?? '').trim() ? 'secondary' : 'ghost'}
               onClick={() => setIndex(i)}
@@ -294,9 +331,7 @@ export function TestRun() {
         <Card well role="dialog" aria-label={en.test.handIn}>
           <p>{en.test.confirmHandIn}</p>
           {answered < test.questions.length && (
-            <p className="text-ink-muted text-sm">
-              {test.questions.length - answered} question(s) left blank. That is allowed.
-            </p>
+            <p className="text-ink-muted text-sm">{en.test.blankLeft(test.questions.length - answered)}</p>
           )}
           {failed.length > 0 && <p className="pl-error">{en.test.unsavedOnHandIn(failed.length)}</p>}
           {/* Mounted before it speaks, so screen readers announce the wait. */}

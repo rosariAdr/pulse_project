@@ -14,9 +14,9 @@ test('a student chooses a new password and signs in with it', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Statistiques commerciales' })).toBeVisible()
 
   await page.goto('/reset-password')
-  await page.getByLabel('New password').fill('a-brand-new-password')
-  await page.getByRole('button', { name: 'Set my new password' }).click()
-  await expect(page.getByRole('status')).toContainText('Your password is changed')
+  await page.getByLabel('Your password').fill('a-brand-new-password')
+  await page.getByRole('button', { name: 'Save my password' }).click()
+  await expect(page.getByRole('status')).toContainText('Your password is saved')
 
   await page.getByRole('link', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Sign out' }).click()
@@ -26,7 +26,7 @@ test('a student chooses a new password and signs in with it', async ({ page }) =
 
 test('an expired link says so instead of failing silently', async ({ page }) => {
   await page.goto('/reset-password')
-  await page.getByLabel('New password').fill('a-brand-new-password')
-  await page.getByRole('button', { name: 'Set my new password' }).click()
+  await page.getByLabel('Your password').fill('a-brand-new-password')
+  await page.getByRole('button', { name: 'Save my password' }).click()
   await expect(page.getByRole('alert')).toContainText('expired or was already used')
 })

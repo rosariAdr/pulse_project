@@ -44,12 +44,12 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
   return (
     <AppShell
       nav={nav}
-      crumb="Pulse"
+      crumb={en.common.appName}
       title={title}
       user={{
         initials: viewer.name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase(),
         name: viewer.name,
-        context: viewer.kind === 'master' ? 'Admin + teacher' : viewer.email,
+        context: viewer.kind === 'master' ? en.common.adminTeacher : viewer.email,
       }}
       topbarEnd={
         <div className="flex items-center gap-2">
@@ -61,7 +61,7 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
           )}
           <Button
             icon
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? en.common.toLightMode : en.common.toDarkMode}
             onClick={toggleTheme}
           >
             {theme === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}

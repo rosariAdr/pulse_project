@@ -341,3 +341,27 @@ describe('toSql, run again on the same project', () => {
     expect(sql).toContain('values (v_class_2, v_module_1) on conflict do nothing;')
   })
 })
+
+describe('provisioning refuses what would break its SQL', () => {
+  it('refuses a cell with a line break, which would leave the SQL comment it is copied into', () => {
+    const records = parseCsv(`${HEADER}\n"IDRAC\nToulouse",B1,,Léa Fontaine,l.fontaine@idrac.example,ST,Stats,,`)
+    expect(validate(records)).toContain('line 2: institution holds a line break — keep each cell on one line')
+  })
+
+  it('refuses a "$", which would end the SQL block early', () => {
+    const records = parseCsv(`${HEADER}\nIDRAC,B1,,Jo$$ie,j.ie@idrac.example,ST,Stats,,`)
+    expect(validate(records)).toContain('line 2: student_name holds "$", which the generated SQL cannot carry')
+  })
+
+  it('refuses text garbled by a file that is not UTF-8', () => {
+    const records = parseCsv(`${HEADER}\nIDRAC,B1,,L\uFFFDa Fontaine,l.fontaine@idrac.example,ST,Stats,,`)
+    expect(validate(records)).toContain(
+      'line 2: student_name holds "\uFFFD" — the file is not UTF-8; in Excel use Save as → CSV UTF-8',
+    )
+  })
+
+  it('reads a file saved with semicolons by a French Excel', () => {
+    const [record] = parseCsv(`${HEADER.replaceAll(',', ';')}\nIDRAC Toulouse;B1 · Groupe 2;B1;Léa Fontaine;l.fontaine@idrac.example;ST;Stats;fr;12`)
+    expect(record).toMatchObject({ institution: 'IDRAC Toulouse', class: 'B1 · Groupe 2', student_email: 'l.fontaine@idrac.example' })
+  })
+})

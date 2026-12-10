@@ -52,6 +52,22 @@ describe('the door', () => {
     expect((await confirming.auth.signIn(AYA, 'a-good-password')).name).toBe('Aya Benkirane')
   })
 
+  it('lets the owner of the mailbox take back a profile someone else registered first', async () => {
+    const AYA = 'a.benkirane@idrac.example'
+    const confirming = createFakeRepo(undefined, { requireEmailConfirmation: true })
+    confirming.state.accounts = confirming.state.accounts.filter((a) => a.email !== AYA)
+
+    expect(await codeOf(() => confirming.auth.claimProfile(AYA, 'squatter-password'))).toBe('CHECK_INBOX') // someone else, first
+    expect(await codeOf(() => confirming.auth.claimProfile(AYA, 'aya-own-password'))).toBe('CHECK_INBOX') // Aya, in class
+
+    confirming.confirmEmail(AYA) // Aya opens the link: it signs her in, for one thing only
+    await confirming.auth.updatePassword('aya-own-password')
+    await confirming.auth.signOut()
+
+    expect(await codeOf(() => confirming.auth.signIn(AYA, 'squatter-password'))).toBe('BAD_CREDENTIALS')
+    expect((await confirming.auth.signIn(AYA, 'aya-own-password')).name).toBe('Aya Benkirane')
+  })
+
   it('answers a second claim of the same profile as the real project does', async () => {
     // Confirmation off (local stack, pulse-dev): Supabase refuses the second
     // sign-up, which reads as NO_PROFILE. Confirmation on: it answers as for a
