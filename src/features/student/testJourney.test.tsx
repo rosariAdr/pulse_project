@@ -336,3 +336,31 @@ describe('saving on a classroom wifi', () => {
     })
   })
 })
+
+describe('the time left', () => {
+  /** Starts Léa's attempt as if it had begun `minutesAgo` minutes ago (negative: a clock ahead). */
+  async function startedAgo(minutesAgo: number) {
+    const attempt = await repo.student.startAttempt(STAT)
+    repo.state.attempts.find((a) => a.id === attempt.id)!.startedAt = new Date(
+      Date.now() - minutesAgo * 60_000,
+    ).toISOString()
+  }
+
+  it('counts down from the start of the attempt', async () => {
+    await startedAgo(15)
+    renderJourney(`/modules/${STAT}/test`)
+    expect(await screen.findByRole('timer')).toHaveTextContent('5 min left')
+  })
+
+  it('never shows more than the time limit when the phone clock is behind', async () => {
+    await startedAgo(-10)
+    renderJourney(`/modules/${STAT}/test`)
+    expect(await screen.findByRole('timer')).toHaveTextContent('20 min left')
+  })
+
+  it('says the time is up rather than a negative number', async () => {
+    await startedAgo(21)
+    renderJourney(`/modules/${STAT}/test`)
+    expect(await screen.findByRole('timer')).toHaveTextContent('Time is up')
+  })
+})

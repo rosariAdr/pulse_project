@@ -49,6 +49,7 @@ export function TestRun() {
   const [confirming, setConfirming] = useState(false)
   const [handingIn, setHandingIn] = useState<'waiting' | 'sending' | null>(null)
   const [loading, setLoading] = useState(true)
+  const [now, setNow] = useState(() => Date.now())
 
   /** The same save states, readable after an await (state would be stale there). */
   const savesNow = useRef<Record<string, Save>>({})
@@ -92,6 +93,12 @@ export function TestRun() {
       cancelled = true
     }
   }, [repo, moduleId, navigate])
+
+  // The time left is shown in minutes: a refresh every 15 s is plenty.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
 
   const mark = useCallback((questionId: string, save: Save) => {
     savesNow.current = { ...savesNow.current, [questionId]: save }
@@ -200,6 +207,13 @@ export function TestRun() {
     )
   }
 
+  // The server's start time, measured with the phone's clock: the clamp covers a clock that is off.
+  const limitMs = test.timeLimitMinutes * 60_000
+  const minutesLeft = Math.min(
+    test.timeLimitMinutes,
+    Math.max(0, Math.ceil((new Date(attempt.startedAt).getTime() + limitMs - now) / 60_000)),
+  )
+
   const question = test.questions[index]
   const answered = test.questions.filter((q) => (answers[q.id] ?? '').trim() !== '').length
   const last = index === test.questions.length - 1
@@ -229,6 +243,9 @@ export function TestRun() {
         />
         <p className="text-ink-muted text-sm" aria-live="polite">
           Question {index + 1} of {test.questions.length} · {answered} answered · <span>{saveStatus}</span>
+        </p>
+        <p role="timer" className="text-ink-muted text-sm">
+          {minutesLeft > 0 ? en.test.timeLeft(minutesLeft) : en.test.timeUp}
         </p>
       </header>
 
