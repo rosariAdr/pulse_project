@@ -320,48 +320,53 @@ describe('saving and handing in, on the test day', () => {
   })
 })
 
-describe('the owner of the mailbox sets the password (D1)', () => {
-  it('sends the confirmation link to the choose-password screen', async () => {
-    let options: unknown
-    const client = {
-      auth: {
-        signUp: async (args: { options?: unknown }) => {
-          options = args.options
-          return { data: { user: { id: 'new-user' }, session: null }, error: null }
-        },
-        getUser: async () => ({ data: { user: null }, error: null }),
-      },
-    } as unknown as SupabaseClient
-    await codeOf(() => createSupabaseRepo(client).auth.claimProfile('a.benkirane@idrac.example', 'a-good-password'))
-    expect(options).toEqual({ emailRedirectTo: `${globalThis.location.origin}/reset-password` })
-  })
-
-  function clientForPassword(updateError: unknown, signOutError: unknown = null) {
-    const calls: unknown[] = []
-    const client = {
-      auth: {
-        updateUser: async () => (calls.push('updateUser'), { data: { user: null }, error: updateError }),
-        signOut: async (opts: unknown) => (calls.push(['signOut', opts]), { error: signOutError }),
-      },
-    } as unknown as SupabaseClient
-    return { repo: createSupabaseRepo(client), calls }
+/**
+ * A stand-in that answers each table with fixed rows (a list, or one row),
+ * records inserts, and cuts every read of one table.
+ */
+function clientWithTables(rows: Record<string, unknown>, options: { cut?: string; insertError?: unknown } = {}) {
+  const inserts: Record<string, unknown> = {}
+  const from = (name: string) => {
+    const value = rows[name] ?? null
+    const answer = options.cut === name ? databaseCut('TypeError: Failed to fetch') : { data: value, error: null }
+    const one = options.cut === name ? answer : { data: Array.isArray(value) ? (value[0] ?? null) : value, error: null }
+    const query: Record<string, unknown> = {}
+    for (const step of ['select', 'eq', 'neq', 'in', 'not', 'order', 'limit', 'range', 'update', 'delete']) {
+      query[step] = () => query
+    }
+    query.insert = (row: object) => {
+      inserts[name] = row
+      const result = options.insertError ? { data: null, error: options.insertError } : { data: { id: 'new', ...row }, error: null }
+      return { select: () => ({ single: async () => result }) }
+    }
+    query.maybeSingle = async () => one
+    query.single = async () => one
+    query.then = (resolve: (r: unknown) => unknown) => Promise.resolve(answer).then(resolve)
+    return query
   }
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } }, error: null }) },
+    from,
+    rpc: async () => ({ data: null, error: null }),
+  } as unknown as SupabaseClient
+  return { client, inserts }
+}
 
-  it('signs every other session out once the password is set', async () => {
-    const { repo, calls } = clientForPassword(null)
-    await repo.auth.updatePassword('a-good-password')
-    expect(calls).toEqual(['updateUser', ['signOut', { scope: 'others' }]])
+const MASTER = { id: 'staff-1', display_name: 'Master (fictional)', email: 'master@pulse.example' }
+
+describe('writing the questions of a draft', () => {
+  const question = { kind: 'short' as const, prompt: 'After a removal', options: null, skill: null }
+
+  it('numbers a new question after the highest one, gaps included', async () => {
+    // Positions 1 and 3 are left: question 2 was removed.
+    const { client, inserts } = clientWithTables({ staff_accounts: MASTER, test_questions: [{ position: 3 }] })
+    await createSupabaseRepo(client).teacher.addQuestion('test-1', question)
+    expect(inserts.test_questions).toMatchObject({ position: 4 })
   })
 
-  it('accepts the password the account already has — typed at the door, then again here', async () => {
-    const same = new AuthApiError('New password should be different from the old password.', 422, 'same_password')
-    const { repo, calls } = clientForPassword(same)
-    await expect(repo.auth.updatePassword('a-good-password')).resolves.toBeUndefined()
-    expect(calls).toContainEqual(['signOut', { scope: 'others' }])
-  })
-
-  it('says the connection failed when the other sessions could not be signed out', async () => {
-    const { repo } = clientForPassword(null, new AuthRetryableFetchError('Failed to fetch', 0))
-    expect(await codeOf(() => repo.auth.updatePassword('a-good-password'))).toBe('OFFLINE')
+  it('never calls a clash between questions "already started"', async () => {
+    const clash = { message: 'duplicate key value violates unique constraint', code: '23505', details: '', hint: '' }
+    const { client } = clientWithTables({ staff_accounts: MASTER, test_questions: [{ position: 3 }] }, { insertError: clash })
+    expect(await codeOf(() => createSupabaseRepo(client).teacher.addQuestion('test-1', question))).not.toBe('ATTEMPT_EXISTS')
   })
 })

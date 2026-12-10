@@ -451,7 +451,7 @@ export function createFakeRepo(
         const test = draftOrFail(testId)
         const row: QuestionRow = {
           testId,
-          id: `question-${state.questions.length + 1}`,
+          id: crypto.randomUUID(),
           position: questionsIn(state.questions, test.id).length + 1,
           ...checkedQuestion(question),
         }
