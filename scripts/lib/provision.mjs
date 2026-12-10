@@ -23,6 +23,9 @@ export function parseCsv(text) {
   let quoted = false
   let line = 1
   let rowLine = 1
+  // A French Excel separates cells with ";": read it when the header has one and no ",".
+  const firstLine = text.split(/\r?\n/).find((l) => l.trim() !== '') ?? ''
+  const sep = firstLine.includes(';') && !firstLine.includes(',') ? ';' : ','
 
   const endRow = () => {
     row.push(field)
@@ -42,7 +45,7 @@ export function parseCsv(text) {
         } else quoted = false
       } else field += c
     } else if (c === '"') quoted = true
-    else if (c === ',') {
+    else if (c === sep) {
       row.push(field)
       field = ''
     } else if (c === '\n') {
@@ -73,6 +76,14 @@ export function validate(records) {
   const seen = new Map()
   for (const record of records) {
     const { line } = record
+    for (const [column, value] of Object.entries(record)) {
+      if (column === 'line') continue
+      if (/[\r\n]/.test(value)) problems.push(`line ${line}: ${column} holds a line break — keep each cell on one line`)
+      if (value.includes('$')) problems.push(`line ${line}: ${column} holds "$", which the generated SQL cannot carry`)
+      if (value.includes('�')) {
+        problems.push(`line ${line}: ${column} holds "�" — the file is not UTF-8; in Excel use Save as → CSV UTF-8`)
+      }
+    }
     for (const column of REQUIRED) {
       if (!record[column]) problems.push(`line ${line}: ${column} is empty`)
     }

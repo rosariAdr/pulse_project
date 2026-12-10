@@ -234,6 +234,47 @@ describe('toCsv', () => {
     expect(toCsv(results).split('\r\n')).toHaveLength(1 + 4)
   })
 
+  it('keeps Excel from running an answer as a formula', () => {
+    const at = '2026-10-04T09:12:00.000Z'
+    const excel: RawResultsData = {
+      moduleId: 'm1',
+      moduleTitle: 'Statistiques commerciales',
+      testId: 't1',
+      questions: [1, 2, 3, 4, 5].map((position) => ({
+        id: `q${position}`,
+        position,
+        kind: 'short',
+        prompt: `Question ${position}`,
+        options: null,
+        skill: null,
+      })),
+      students: [{ profileId: 's1', name: 'Léa Fontaine', className: 'B1 · Groupe 2', submittedAt: at }],
+      answers: [
+        '=HYPERLINK("http://x.example","click")',
+        '+33 6 00 00 00 00',
+        '-5',
+        '@SUM(A1)',
+        'ordinary answer',
+      ].map((response, index) => ({
+        studentProfileId: 's1',
+        studentName: 'Léa Fontaine',
+        className: 'B1 · Groupe 2',
+        questionId: `q${index + 1}`,
+        questionPosition: index + 1,
+        prompt: `Question ${index + 1}`,
+        response,
+        submittedAt: at,
+      })),
+    }
+    const csv = toCsv(excel)
+
+    expect(csv).toContain(`"'=HYPERLINK(""http://x.example"",""click"")"`)
+    expect(csv).toContain(",'+33 6 00 00 00 00,")
+    expect(csv).toContain(",'-5,")
+    expect(csv).toContain(",'@SUM(A1),")
+    expect(csv).toContain(',ordinary answer,')
+  })
+
   it('exports the demo class from the data already loaded', async () => {
     const repo = await seedOneHandIn()
     const data = await repo.teacher.rawResults(STATS_MODULE)

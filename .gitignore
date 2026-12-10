@@ -43,3 +43,8 @@ supabase/.branches
 
 # Agent worktrees (workflow runs)
 .claude/worktrees/
+
+# Real class lists and the SQL made from them hold students' names and emails (public repository)
+*.csv
+!scripts/classes.example.csv
+provision*.sql

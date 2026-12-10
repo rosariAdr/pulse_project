@@ -27,11 +27,11 @@ export interface PulseRepo {
     /** The signed-in viewer, or null. */
     current(): Promise<Viewer | null>
     signIn(email: string, password: string): Promise<Viewer>
-    /** First visit: creates the account from a pre-created profile. NO_PROFILE when the email is unknown. */
+    /** First visit: creates the account from a pre-created profile. NO_PROFILE when the email is unknown. With email confirmation on, CHECK_INBOX: the link lands on /reset-password, where the owner of the address sets the password. */
     claimProfile(email: string, password: string): Promise<Viewer>
-    /** Always resolves: never reveal whether an email exists. */
+    /** Resolves whether or not the email exists. Rejects on a cut or a rate limit. */
     requestPasswordReset(email: string): Promise<void>
-    /** Sets a new password for whoever the reset link signed in. RESET_LINK_INVALID when nobody is. */
+    /** Sets the password for whoever the link signed in (reset or confirmation), then signs every other session out. RESET_LINK_INVALID when nobody is. */
     updatePassword(password: string): Promise<void>
     signOut(): Promise<void>
   }

@@ -73,8 +73,8 @@ export function DoorScreen() {
       <Ground />
       <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
         <header className="text-center">
-          <h1 className="font-serif text-h2">Pulse</h1>
-          <p className="text-ink-muted text-sm">Learning, measured</p>
+          <h1 className="font-serif text-h2">{en.common.appName}</h1>
+          <p className="text-ink-muted text-sm">{en.door.tagline}</p>
         </header>
 
         <Card>
@@ -82,14 +82,10 @@ export function DoorScreen() {
             <h2 className="font-serif text-h3">{title}</h2>
 
             {mode === 'claim' && (
-              <p className="text-ink-muted text-sm">
-                Your teacher registered you. Use the school address they have, and choose a password.
-              </p>
+              <p className="text-ink-muted text-sm">{en.door.claimIntro}</p>
             )}
             {mode === 'reset' && (
-              <p className="text-ink-muted text-sm">
-                We&apos;ll send a link to set a new password.
-              </p>
+              <p className="text-ink-muted text-sm">{en.door.resetIntro}</p>
             )}
 
             <TextField
@@ -114,7 +110,7 @@ export function DoorScreen() {
                 name="password"
                 autoComplete={mode === 'claim' ? 'new-password' : 'current-password'}
                 required
-                hint={mode === 'claim' ? `At least ${MIN_PASSWORD} characters` : undefined}
+                hint={mode === 'claim' ? en.door.passwordHint(MIN_PASSWORD) : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -132,7 +128,7 @@ export function DoorScreen() {
             )}
 
             <Button type="submit" variant="primary" size="lg" block disabled={busy}>
-              {busy ? '…' : title}
+              {busy ? en.common.busy : title}
             </Button>
           </form>
         </Card>

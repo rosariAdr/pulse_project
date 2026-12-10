@@ -49,7 +49,7 @@
   --pl-lt-muted: #dde3ee;
 
   /* ---- Type ----------------------------------------------------------- */
-  --pl-font-serif: "Source Serif 4", Georgia, serif;
+  --pl-font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --pl-font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --pl-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 

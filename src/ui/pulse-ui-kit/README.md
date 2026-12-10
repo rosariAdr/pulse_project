@@ -26,10 +26,10 @@ pulse-ui-kit/
    @import "./ui/pulse-ui-kit/tailwind/theme.css";
    ```
    Order matters: tokens → ground → components.
-3. Fonts, in `index.html` `<head>`:
-   ```html
-   <link rel="preconnect" href="https://fonts.googleapis.com">
-   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+3. Fonts, self-hosted (no Google request), imported once in `src/main.tsx`:
+   ```ts
+   import '@fontsource-variable/source-serif-4/opsz.css'
+   import '@fontsource/ibm-plex-sans/latin-400.css' // + latin-ext, 500, 600, 700
    ```
 4. Wrap the app: `<ThemeProvider initial="light"><App/></ThemeProvider>` and build screens from `AppShell`, `Button`, `LinkCard`, `Choice`, `TextField`, `StatusPill`, `Panel`, `Tile`, `Progress` (`react/index.ts`).
 
