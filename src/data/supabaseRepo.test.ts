@@ -319,3 +319,49 @@ describe('saving and handing in, on the test day', () => {
     expect(calls).toEqual(['rpc:hand_in_attempt', 'from:attempts'])
   })
 })
+
+describe('the owner of the mailbox sets the password (D1)', () => {
+  it('sends the confirmation link to the choose-password screen', async () => {
+    let options: unknown
+    const client = {
+      auth: {
+        signUp: async (args: { options?: unknown }) => {
+          options = args.options
+          return { data: { user: { id: 'new-user' }, session: null }, error: null }
+        },
+        getUser: async () => ({ data: { user: null }, error: null }),
+      },
+    } as unknown as SupabaseClient
+    await codeOf(() => createSupabaseRepo(client).auth.claimProfile('a.benkirane@idrac.example', 'a-good-password'))
+    expect(options).toEqual({ emailRedirectTo: `${globalThis.location.origin}/reset-password` })
+  })
+
+  function clientForPassword(updateError: unknown, signOutError: unknown = null) {
+    const calls: unknown[] = []
+    const client = {
+      auth: {
+        updateUser: async () => (calls.push('updateUser'), { data: { user: null }, error: updateError }),
+        signOut: async (opts: unknown) => (calls.push(['signOut', opts]), { error: signOutError }),
+      },
+    } as unknown as SupabaseClient
+    return { repo: createSupabaseRepo(client), calls }
+  }
+
+  it('signs every other session out once the password is set', async () => {
+    const { repo, calls } = clientForPassword(null)
+    await repo.auth.updatePassword('a-good-password')
+    expect(calls).toEqual(['updateUser', ['signOut', { scope: 'others' }]])
+  })
+
+  it('accepts the password the account already has — typed at the door, then again here', async () => {
+    const same = new AuthApiError('New password should be different from the old password.', 422, 'same_password')
+    const { repo, calls } = clientForPassword(same)
+    await expect(repo.auth.updatePassword('a-good-password')).resolves.toBeUndefined()
+    expect(calls).toContainEqual(['signOut', { scope: 'others' }])
+  })
+
+  it('says the connection failed when the other sessions could not be signed out', async () => {
+    const { repo } = clientForPassword(null, new AuthRetryableFetchError('Failed to fetch', 0))
+    expect(await codeOf(() => repo.auth.updatePassword('a-good-password'))).toBe('OFFLINE')
+  })
+})
