@@ -370,3 +370,37 @@ describe('writing the questions of a draft', () => {
     expect(await codeOf(() => createSupabaseRepo(client).teacher.addQuestion('test-1', question))).not.toBe('ATTEMPT_EXISTS')
   })
 })
+
+describe('a read that fails is said, never shown as empty', () => {
+  const STUDENT_TABLES = {
+    student_profiles: [{ ...STUDENT_ROW, classes: { name: 'B1 · Groupe 2' } }],
+    tests: { id: 'test-1', time_limit_minutes: 20 },
+    modules: { title: 'Statistiques commerciales' },
+    test_questions: [],
+    attempts: { id: 'attempt-1', test_id: 'test-1', student_profile_id: 'profile-1', started_at: '2026-11-19T09:00:00Z', submitted_at: null },
+  }
+
+  it('says the connection failed rather than reopening a test with no saved answers', async () => {
+    const { client } = clientWithTables(STUDENT_TABLES, { cut: 'answers' })
+    expect(await codeOf(() => createSupabaseRepo(client).student.test('module-1'))).toBe('OFFLINE')
+  })
+
+  it('says the connection failed rather than a test without questions', async () => {
+    const { client } = clientWithTables(STUDENT_TABLES, { cut: 'test_questions' })
+    expect(await codeOf(() => createSupabaseRepo(client).student.test('module-1'))).toBe('OFFLINE')
+  })
+
+  it('says the connection failed rather than "not handed in" for everyone', async () => {
+    const { client } = clientWithTables(
+      {
+        staff_accounts: MASTER,
+        modules: { id: 'module-1', title: 'Statistiques commerciales' },
+        tests: [{ id: 'test-1', status: 'published', version: 1 }],
+        test_questions: [],
+        student_profiles: [],
+      },
+      { cut: 'attempts' },
+    )
+    expect(await codeOf(() => createSupabaseRepo(client).teacher.rawResults('module-1'))).toBe('OFFLINE')
+  })
+})

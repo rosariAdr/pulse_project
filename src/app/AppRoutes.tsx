@@ -9,6 +9,7 @@ import { RawResults } from '../features/teacher/RawResults'
 import { TeacherModules } from '../features/teacher/TeacherModules'
 import { TestBuilder } from '../features/teacher/TestBuilder'
 import { en } from '../i18n/en'
+import { Button } from '../ui/pulse-ui-kit/react'
 import { Shell } from './Shell'
 import { useSession } from './session'
 
@@ -18,7 +19,7 @@ import { useSession } from './session'
  * screens are gated here for clarity, and by RLS for safety.
  */
 export function AppRoutes() {
-  const { viewer, loading } = useSession()
+  const { viewer, loading, error, retry } = useSession()
   const { pathname } = useLocation()
 
   if (loading) {
@@ -32,6 +33,16 @@ export function AppRoutes() {
   // The reset link signs the person in for one thing only: choosing a password.
   // Without this, a recovery session would carry them straight to their modules.
   if (pathname === '/reset-password') return <ResetPasswordScreen />
+
+  // Pulse could not be reached: the visitor is not signed out, so no door.
+  if (error) {
+    return (
+      <main className="grid min-h-screen place-items-center gap-4 p-6">
+        <p className="pl-error" role="alert">{error}</p>
+        <Button variant="primary" onClick={retry}>{en.common.retry}</Button>
+      </main>
+    )
+  }
 
   if (!viewer) return <DoorScreen />
 

@@ -98,6 +98,8 @@ export const en = {
     exportCsv: "Export CSV",
     demoData: "Demo data — fictional",
     error: "Something went wrong. Try again.",
+    retry: "Try again",
+    reload: "Reload",
   },
 } as const;
 
