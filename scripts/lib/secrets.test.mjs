@@ -22,6 +22,23 @@ describe('findSecrets', () => {
     expect(findSecrets('a.md', `key: ${key}`)[0].reason).toBe('a Supabase secret key')
   })
 
+  it('flags a Supabase access token', () => {
+    const token = 'sb' + 'p_' + 'a1'.repeat(20)
+    expect(findSecrets('a.md', `token: ${token}`)[0].reason).toBe('a Supabase access token')
+  })
+
+  it('flags GitHub tokens, classic and fine-grained', () => {
+    const classic = 'gh' + 'p_' + 'A'.repeat(36)
+    const fine = 'github' + '_pat_' + 'B'.repeat(30)
+    expect(findSecrets('a.md', `t=${classic}`)[0].reason).toBe('a GitHub token')
+    expect(findSecrets('a.md', `t=${fine}`)[0].reason).toBe('a GitHub token')
+  })
+
+  it('flags a private key block', () => {
+    const header = '-----BEGIN ' + 'RSA PRIVATE KEY-----'
+    expect(findSecrets('key.txt', header)[0].reason).toBe('a private key')
+  })
+
   it('flags a database password for a remote host', () => {
     const url = 'postgresql://postgres.abc:' + 'hunter2hunter2' + '@aws-0-eu-central-1.pooler.supabase.com:5432/postgres'
     expect(findSecrets('notes.txt', `DB=${url}`)[0].reason).toBe('a database password')

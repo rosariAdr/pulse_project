@@ -1,13 +1,12 @@
 # supabase/
 
-1. `supabase init` in the repo root (creates `config.toml`; keep these folders).
-2. `supabase start` → `supabase db reset` applies `migrations/` then `seed.sql` (fictional demo class).
-3. `supabase test db` runs `tests/rls.test.sql` (pgTAP, 36 assertions — all green on PostgreSQL 16 with a Supabase-like auth stub, 3 Oct 2026). CI runs it on every pull request.
-4. Link the dev project (EU region) and `supabase db push`. Production gets migrations only — **never** `seed.sql`.
+1. `config.toml` is committed: `npm run db:start` starts the local stack (Docker), `npm run db:reset` applies `migrations/` then `seed.sql` (fictional demo class).
+2. `npm run db:test` (`supabase test db`) runs every file in `tests/` (pgTAP: RLS, hardening, coverage, advisor fixes, answer limits). CI runs it on every pull request, then the repository contract against the same stack.
+3. Hosted projects get migrations only — **never** `seed.sql` in prod. Apply a new migration to dev first, then prod, and record it in `supabase_migrations.schema_migrations` (`supabase db push` does both).
 
 To sign in locally as the master account: sign up in the app with `master@pulse.example`. Students: any email in `seed.sql` (e.g. `l.fontaine@idrac.example`). Any other email is refused by design (`PULSE_NO_PROFILE`).
 
-Storage: create a private bucket `session-materials`; policies for it are not in this migration yet (next step — master writes, students read files of prepared sessions in their modules).
+Storage: not used in V0. Session materials (a private `session-materials` bucket, master writes, students read) arrive with sessions in V1.
 
 ## Free plan (decided 3 Oct 2026)
 
@@ -42,7 +41,15 @@ GitHub secrets (Settings → Secrets and variables → Actions):
 - Deleting a class, module, test or session no longer reaches the answers: the foreign keys on `answers` and `attempts` are `on delete restrict`, and a published test cannot be deleted at all — version it.
 - `alter default privileges … revoke … from anon` keeps tables created by later migrations closed to `anon`.
 
-`tests/hardening.test.sql` proves each one (18 assertions).
+`tests/hardening.test.sql` proves each one.
+
+## Advisor fixes and answer limits (10 Dec 2026)
+
+- `20261210090000_v0_advisor_hardening.sql`: `anon` can no longer execute the ten SECURITY DEFINER functions (`ping()` stays open for the keep-alive), and seven functions get a fixed `search_path`.
+- `20261210100000_v0_answer_limits.sql`: the 5,000-character cap is a CHECK on `answers.response`, not only a test in `save_answer`; `save_answer` and `hand_in_attempt` lock the attempt row, so a save cannot slip in after a hand-in.
+- `20261210110000_v0_trigger_functions_closed.sql`: signed-in users cannot execute the three trigger functions either (triggers still fire). The other SECURITY DEFINER functions stay open to `authenticated` on purpose: the student's RPCs and the RLS helpers. The advisor keeps warning about them, and about `citext` in `public` (left alone).
+
+`tests/advisors.test.sql` and `tests/limits.test.sql` prove them.
 
 **Still a dashboard setting, not SQL:** sign-up matches a profile on an email the
 visitor types. In prod, **email confirmation is ON**, and the confirmation link
