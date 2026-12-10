@@ -56,7 +56,7 @@ test('what a student hands in is what the teacher reads', async ({ page }) => {
   await page.getByRole('button', { name: /Question 4/ }).click()
   await page.getByRole('button', { name: 'Hand in', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Hand in', exact: true }).click()
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
 
   // The teacher opens the raw results.
   await page.getByRole('button', { name: 'Sign out' }).click()
@@ -68,6 +68,9 @@ test('what a student hands in is what the teacher reads', async ({ page }) => {
   // The roster still shows those who did not answer.
   await expect(page.getByText('Yanis Cherif').first()).toBeVisible()
   await expect(page.getByText('No answer').first()).toBeVisible()
+  // By student is a real table: one row per student, one column per question.
+  await page.getByRole('button', { name: 'By student' }).click()
+  await expect(page.getByRole('row', { name: /Léa Fontaine/ })).toHaveCSS('display', 'table-row')
 })
 
 test('a student never reaches the teacher’s side', async ({ page }) => {

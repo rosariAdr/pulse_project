@@ -48,7 +48,7 @@ export const en = {
     timeUp: "Time is up. Hand in now: your saved answers are kept.",
     handIn: "Hand in",
     confirmHandIn: "Hand in now? You won't be able to change your answers.",
-    handedIn: "Handed in. Your module is unlocked.",
+    handedIn: "Handed in. Thank you.",
     closed: "This test is closed.",
     notSaved: "Not saved",
     didNotSave: (n: number) => `Question ${n} did not save.`,

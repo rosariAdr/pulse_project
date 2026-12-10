@@ -247,7 +247,8 @@ export function TestRun() {
           label={en.test.questionOf(index + 1, test.questions.length)}
         />
         <p className="text-ink-muted text-sm" aria-live="polite">
-          {en.test.progress(index + 1, test.questions.length, answered)} · <span>{saveStatus}</span>
+          {en.test.progress(index + 1, test.questions.length, answered)}
+          {saveStatus && <> · <span>{saveStatus}</span></>}
         </p>
         <p role="timer" className="text-ink-muted text-sm">
           {minutesLeft > 0 ? en.test.timeLeft(minutesLeft) : en.test.timeUp}
