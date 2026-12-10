@@ -369,7 +369,7 @@ function ByStudent({
               return (
                 <Fragment key={student.profileId}>
                   <tr
-                    className="pl-row cursor-pointer"
+                    className="cursor-pointer border-t border-[var(--pl-surface-line)] transition-colors duration-[220ms] hover:bg-[var(--pl-row-hover)]"
                     tabIndex={0}
                     aria-expanded={open}
                     aria-label={en.teacher.showAnswers(student.name)}

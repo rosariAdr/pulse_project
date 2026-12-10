@@ -104,6 +104,13 @@ describe('taking the test', () => {
     expect(Object.values(test.answers)).toContain('Des étalements différents')
   })
 
+  it('shows no stray separator before anything is saved', async () => {
+    renderJourney(`/modules/${STAT}/test`)
+
+    await screen.findByRole('heading', { name: 'Statistiques commerciales' })
+    expect(screen.getByText(/0 answered/).textContent).toBe('Question 1 of 4 · 0 answered')
+  })
+
   it('lets a student move between questions in any order', async () => {
     const user = renderJourney(`/modules/${STAT}/test`)
 
@@ -149,7 +156,7 @@ describe('taking the test', () => {
       (await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement,
     )
 
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
     const module = (await repo.student.module(STAT))!
     expect(module.testStatus).toBe('handed-in')
   })
@@ -159,7 +166,7 @@ describe('taking the test', () => {
     await repo.student.handIn(attempt.id)
 
     renderJourney(`/modules/${STAT}/test`)
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
   })
 
   it('shows a refusal rather than pretending an answer was saved', async () => {
@@ -193,7 +200,7 @@ describe('saving on a classroom wifi', () => {
     await user.click(screen.getByRole('button', { name: /^hand in$/i }))
     await user.click((await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement)
 
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
     expect(await storedAnswers()).toContain('Des étalements différents')
   })
 
@@ -207,7 +214,7 @@ describe('saving on a classroom wifi', () => {
     await user.click(screen.getByRole('button', { name: /^hand in$/i }))
     await user.click((await screen.findAllByRole('button', { name: /^hand in$/i })).at(-1) as HTMLElement)
 
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
   })
 
   it('waits for the last save before handing in', async () => {
@@ -225,7 +232,7 @@ describe('saving on a classroom wifi', () => {
     expect(handIn).not.toHaveBeenCalled()
     await saves.release()
 
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
     expect(handIn).toHaveBeenCalledTimes(1)
     expect(await storedAnswers()).toContain('Des étalements différents')
   })
@@ -300,7 +307,7 @@ describe('saving on a classroom wifi', () => {
     // An edit typed now would reach the server after the attempt closes.
     expect(screen.getByLabelText(/your answer/i)).toBeDisabled()
     await saves.release()
-    expect(await screen.findByText(/your module is unlocked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/handed in\. thank you\./i)).toBeInTheDocument()
   })
 
   it('never drops a typed answer when the next tap comes before the pause', async () => {

@@ -40,7 +40,7 @@ test('a student signs in, takes the test and hands it in', async ({ page }) => {
   await expect(dialog).toContainText('2 question(s) left blank')
   await dialog.getByRole('button', { name: 'Hand in', exact: true }).click()
 
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
   await expect(page.getByText(/nobody is ranked/i)).toBeVisible()
 })
 
@@ -66,11 +66,11 @@ test('a handed-in test cannot be taken again', async ({ page }) => {
   await page.getByRole('button', { name: /Question 4/ }).click()
   await page.getByRole('button', { name: 'Hand in', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Hand in', exact: true }).click()
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
 
   // Going back to the test lands on the confirmation, not on the questions.
   await page.goto(`/modules/${DEMO.statModuleId}/test`)
-  await expect(page.getByText('Handed in. Your module is unlocked.')).toBeVisible()
+  await expect(page.getByText('Handed in. Thank you.')).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
 })
 
