@@ -252,6 +252,9 @@ export function TestRun() {
         <p role="timer" className="text-ink-muted text-sm">
           {minutesLeft > 0 ? en.test.timeLeft(minutesLeft) : en.test.timeUp}
         </p>
+        <p role="timer" className="text-ink-muted text-sm">
+          {minutesLeft > 0 ? en.test.timeLeft(minutesLeft) : en.test.timeUp}
+        </p>
       </header>
 
       {(error || failed.length > 0) && (
