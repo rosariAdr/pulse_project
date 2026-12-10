@@ -20,6 +20,10 @@ and module repeat on each line of that class.
 | `module_language` | no | `fr` or `en`, default `en` |
 | `session_count` | no | how many sessions the module has |
 
+Save the file as **CSV UTF-8**. A file saved in another encoding is refused (its
+accents arrive garbled), and so is a cell with a line break or a `$`. A French
+Excel that separates cells with `;` is read as is.
+
 The email matters more than anything else here: sign-up is refused for any
 address that is not in this list (`PULSE_NO_PROFILE`). A typo means a student
 standing in class unable to get in.
