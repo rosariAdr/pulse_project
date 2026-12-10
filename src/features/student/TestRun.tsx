@@ -82,7 +82,10 @@ export function TestRun() {
         }
 
         const open = loaded.attempt ?? (await repo.student.startAttempt(moduleId))
-        if (!cancelled) setAttempt(open)
+        if (!cancelled) {
+          setAttempt(open)
+          setNow(Date.now())
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof PulseError ? messageForError(e.code) : en.common.error)
       } finally {
@@ -119,7 +122,8 @@ export function TestRun() {
       mark(questionId, { state: 'saving' })
 
       const previous = chains.current.get(questionId) ?? Promise.resolve()
-      const save = previous.then(async () => {
+      // Run whether the previous save fulfilled or rejected: one failed link must not skip every later save.
+      const run = async () => {
         // A newer value for this question is queued behind: let it be the one sent.
         if (latest.current.get(questionId) !== seq) return
         try {
@@ -128,7 +132,8 @@ export function TestRun() {
         } catch (e) {
           if (latest.current.get(questionId) === seq) mark(questionId, { state: 'failed', error: errorText(e) })
         }
-      })
+      }
+      const save = previous.then(run, run)
       chains.current.set(questionId, save)
       inFlight.current.add(save)
       void save.finally(() => inFlight.current.delete(save))

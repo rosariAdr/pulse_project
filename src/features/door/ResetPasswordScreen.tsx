@@ -7,9 +7,9 @@ import { Button, Card, Ground, TextField } from '../../ui/pulse-ui-kit/react'
 import { MIN_PASSWORD } from './password'
 
 /**
- * Where both links land: the reset link and the sign-up confirmation link. Each signs the person in for one purpose —
- * choosing the password — so this screen shows whatever the session is.
- * Mobile-first, like the rest of the door.
+ * Where both links land: the reset link and the sign-up confirmation link.
+ * Each signs the person in for one purpose — choosing the password — so this
+ * screen shows whatever the session is. Mobile-first, like the rest of the door.
  */
 export function ResetPasswordScreen() {
   const { repo } = useSession()

@@ -339,7 +339,7 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
         // session, Supabase answers "Auth session missing".
         const { error } = await client.auth.updateUser({ password })
         // Typed at the door, then again here: the password is already right.
-        if (error && (error as { code?: string }).code !== 'same_password') {
+        if (error && error.code !== 'same_password') {
           if (/session/i.test(error.message)) throw new PulseError('RESET_LINK_INVALID')
           fail(error, new PulseError('UNKNOWN'))
         }
@@ -455,6 +455,7 @@ export function createSupabaseRepo(client: SupabaseClient): PulseRepo {
         // after a cut the test is still open, and the student must try again.
         if (error) fail(error, new PulseError('UNKNOWN'))
 
+        // The hand-in already happened server-side: a failed read falls back instead of reporting a failure.
         const { data: row } = await client
           .from('attempts')
           .select('id, test_id, student_profile_id, started_at, submitted_at')

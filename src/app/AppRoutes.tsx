@@ -30,7 +30,7 @@ export function AppRoutes() {
     )
   }
 
-  // The reset link signs the person in for one thing only: choosing a password.
+  // Both links (reset and confirmation) land here and sign the person in for one thing only: choosing a password.
   // Without this, a recovery session would carry them straight to their modules.
   if (pathname === '/reset-password') return <ResetPasswordScreen />
 
