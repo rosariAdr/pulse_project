@@ -5,7 +5,7 @@ pull request; none of them needs a Supabase project or a secret.
 
 | Layer | Where | Proves | Command |
 |---|---|---|---|
-| **Data rules** | `supabase/tests/*.sql` (pgTAP) | Own-results-only, no self-enrollment, one attempt, frozen tests, the hardening fixes | `npm run db:test` |
+| **Data rules** | `supabase/tests/*.sql` (pgTAP) | Own-results-only, no self-enrollment, one attempt, frozen tests, the hardening fixes, the advisor fixes (anon locked out of privileged functions, pinned search paths) | `npm run db:test` |
 | **Unit** | `src/data/*.test.ts` (Vitest) | The repository contract: what each call allows and refuses | `npm test` |
 | **Integration** | `src/data/*.integration.test.ts` (Vitest, local Supabase) | The Supabase repository keeps the same contract as the in-memory one | `npm run test:integration` |
 | **Component** | `src/features/**/*.test.tsx` (Vitest + Testing Library) | A screen's behaviour: what a person sees and can do | `npm test` |
@@ -26,7 +26,7 @@ file. It prints the file and line, never the value. CI runs it on every PR.
 **The database tests are the ones that matter most.** Own-results-only is a
 property of the schema, not a promise of the interface: a student must not be
 able to read a classmate's answers even if every screen were rewritten
-tomorrow. That is why 68 pgTAP assertions exist, and why a change to RLS needs
+tomorrow. That is why 88 pgTAP assertions exist, and why a change to RLS needs
 a test in the same pull request.
 
 **The unit tests cover the repository**, the only place that talks to Supabase.
