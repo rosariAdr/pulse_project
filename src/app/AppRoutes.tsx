@@ -25,7 +25,7 @@ export function AppRoutes() {
   if (loading) {
     return (
       <main className="grid min-h-screen place-items-center">
-        <p className="text-ink-muted">Loading…</p>
+        <p className="text-ink-muted">{en.common.loading}</p>
       </main>
     )
   }
@@ -50,9 +50,9 @@ export function AppRoutes() {
     return (
       <Routes>
         <Route path="/modules" element={<Shell title={en.nav.myModules}><MyModules /></Shell>} />
-        <Route path="/modules/:moduleId" element={<Shell title="Module"><ModulePage /></Shell>} />
-        <Route path="/modules/:moduleId/test" element={<Shell title="Entrance test"><TestRun /></Shell>} />
-        <Route path="/modules/:moduleId/handed-in" element={<Shell title="Entrance test"><HandedIn /></Shell>} />
+        <Route path="/modules/:moduleId" element={<Shell title={en.student.module}><ModulePage /></Shell>} />
+        <Route path="/modules/:moduleId/test" element={<Shell title={en.test.title}><TestRun /></Shell>} />
+        <Route path="/modules/:moduleId/handed-in" element={<Shell title={en.test.title}><HandedIn /></Shell>} />
         <Route path="*" element={<Navigate to="/modules" replace />} />
       </Routes>
     )
@@ -61,7 +61,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/teacher" element={<Shell title={en.nav.myModules}><TeacherModules /></Shell>} />
-      <Route path="/teacher/:moduleId/test" element={<Shell title="Entrance test"><TestBuilder /></Shell>} />
+      <Route path="/teacher/:moduleId/test" element={<Shell title={en.test.title}><TestBuilder /></Shell>} />
       <Route path="/teacher/:moduleId" element={<Shell title={en.nav.rawResults}><RawResults /></Shell>} />
       <Route path="*" element={<Navigate to="/teacher" replace />} />
     </Routes>

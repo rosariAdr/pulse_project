@@ -6,8 +6,8 @@ import { en, messageForError } from '../../i18n/en'
 import { StatusPill } from '../../ui/pulse-ui-kit/react'
 
 const label: Record<StudentModule['testStatus'], { text: string; tone: 'sage' | 'gold' | 'neutral' }> = {
-  none: { text: 'No test yet', tone: 'neutral' },
-  'not-started': { text: 'Entrance test to take', tone: 'gold' },
+  none: { text: en.student.noTest, tone: 'neutral' },
+  'not-started': { text: en.student.toTake, tone: 'gold' },
   'in-progress': { text: en.status.inProgress, tone: 'gold' },
   'handed-in': { text: en.status.handedIn, tone: 'sage' },
 }
@@ -41,13 +41,11 @@ export function MyModules() {
     )
   }
 
-  if (!modules) return <p className="text-ink-muted">Loading…</p>
+  if (!modules) return <p className="text-ink-muted">{en.common.loading}</p>
 
   if (modules.length === 0) {
     return (
-      <p className="text-ink-muted">
-        No module yet. Your teacher attaches your class to a module before the first session.
-      </p>
+      <p className="text-ink-muted">{en.student.noModules}</p>
     )
   }
 

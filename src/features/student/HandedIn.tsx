@@ -16,14 +16,10 @@ export function HandedIn() {
       <Card>
         <StatusPill tone="sage">{en.status.handedIn}</StatusPill>
         <h1 className="font-serif text-h3">{en.test.handedIn}</h1>
-        <p className="text-ink-muted">
-          Your answers are with your teacher. No one else can read them, and nobody is ranked.
-        </p>
-        <p className="text-ink-muted text-sm">
-          There is nothing else to do now — your teacher will use these answers to start the course.
-        </p>
+        <p className="text-ink-muted">{en.student.handedInPrivate}</p>
+        <p className="text-ink-muted text-sm">{en.student.nothingElse}</p>
         <Link to={`/modules/${moduleId}`} className="pl-btn pl-btn--secondary pl-btn--block">
-          Back to the module
+          {en.student.backToModule}
         </Link>
       </Card>
     </div>

@@ -149,7 +149,7 @@ export function RawResults() {
       <Shell>
         <Card>
           <p className="pl-muted" role="status">
-            {en.teacher.loading}
+            {en.common.loading}
           </p>
         </Card>
       </Shell>
