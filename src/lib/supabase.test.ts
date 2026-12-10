@@ -50,13 +50,32 @@ describe('landEmailLinksOnPasswordScreen', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('leaves an ordinary page alone', () => {
-    const spy = at('/modules')
+  it('trusts only the server part of the hash and drops the query', () => {
+    at('/?access_token=x&expires_at=1#z#access_token=abc&refresh_token=r&type=signup')
     landEmailLinksOnPasswordScreen()
-    history.replaceState(null, '', '/#error=access_denied&error_description=x')
-    spy.mockClear()
+    expect(location.pathname).toBe('/reset-password')
+    expect(location.search).toBe('')
+    expect(location.hash).toBe('#access_token=abc&refresh_token=r&type=signup')
+  })
+
+  it('drops the query on the choose-password screen too', () => {
+    at('/reset-password?access_token=x#z#access_token=abc')
+    landEmailLinksOnPasswordScreen()
+    expect(location.search).toBe('')
+    expect(location.hash).toBe('#access_token=abc')
+  })
+
+  it('never lets a token that only sits in the query sign anyone in', () => {
+    at('/?access_token=x')
+    landEmailLinksOnPasswordScreen()
+    expect(location.pathname).toBe('/reset-password')
+    expect(location.search).toBe('')
+    expect(location.hash).toBe('')
+  })
+
+  it.each(['/modules', '/#error=access_denied&error_description=x', '/?next=%2Fmodules#z'])('leaves the ordinary page %s alone', (url) => {
+    const spy = at(url)
     landEmailLinksOnPasswordScreen()
     expect(spy).not.toHaveBeenCalled()
-    expect(location.pathname).toBe('/')
   })
 })
